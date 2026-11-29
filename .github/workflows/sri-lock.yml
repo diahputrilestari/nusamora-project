@@ -20,6 +20,7 @@ permissions:
 jobs:
   sri:
     runs-on: ubuntu-latest
+    permissions: { contents: write }   # hanya untuk mendorong branch hasil ci-generated/sri-<n>; tidak pernah ke branch kerja/default
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +37,14 @@ jobs:
           node ops/sri/sri.mjs check
           git add -A ops/sri assets/vendor && git diff --cached --binary > "$RUNNER_TEMP/sri.patch"; git diff --binary >> "$RUNNER_TEMP/sri.patch"
           ls -la "$RUNNER_TEMP/sri.patch"
+      - name: Dorong hasil ke branch review terpisah (bukan merge, bukan force push)
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'generate')
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "ci-generated/sri-${{ github.run_number }}"
+          git add -A ops/sri assets assets-signature live source builder $(git ls-files -m '*.html')
+          git commit -q -m "A5: hash SRI dan modul vendor dari CDN (run ${{ github.run_id }}, sumber ${{ github.sha }})"
+          git push origin "ci-generated/sri-${{ github.run_number }}"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'generate')
         with: { name: sri-patch, path: "${{ runner.temp }}/sri.patch", retention-days: 14 }

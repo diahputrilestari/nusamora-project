@@ -11,6 +11,7 @@ permissions: { contents: read }
 jobs:
   lock:
     runs-on: ubuntu-latest
+    permissions: { contents: write }   # hanya untuk branch hasil ci-generated/next-lock-<n>
     timeout-minutes: 20
     defaults: { run: { working-directory: next } }
     env:
@@ -32,7 +33,16 @@ jobs:
         run: npm run audit:prod
       - name: npm audit lengkap (informasi)
         if: always()
-        run: npm audit --json > "$RUNNER_TEMP/audit.json" || true; node -e "const a=require(process.argv[1]);console.log(JSON.stringify(a.metadata&&a.metadata.vulnerabilities))" "$RUNNER_TEMP/audit.json"; cp "$RUNNER_TEMP/audit.json" ../npm-audit.json
+        run: npm audit --json > ../npm-audit.json || true; node -e "const a=require(process.argv[1]);console.log(JSON.stringify(a.metadata&&a.metadata.vulnerabilities))" "$PWD/../npm-audit.json"
+      - name: Dorong lockfile ke branch review terpisah (bukan merge, bukan force push)
+        if: always() && hashFiles('next/package-lock.json') != ''
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "ci-generated/next-lock-${{ github.run_number }}"
+          git add next/package-lock.json npm-audit.json
+          git commit -q -m "A7: next/package-lock.json dari registry npm (run ${{ github.run_id }}, sumber ${{ github.sha }})" || echo "tidak ada perubahan"
+          git push origin "ci-generated/next-lock-${{ github.run_number }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: next-package-lock, path: "next/package-lock.json\nnpm-audit.json", retention-days: 14 }
