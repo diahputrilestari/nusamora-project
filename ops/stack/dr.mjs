@@ -1,6 +1,6 @@
 // Uji backup/restore END-TO-END pada Postgres+Storage NYATA: seed -> backup (DB terenkripsi + Storage) -> kerusakan -> restore -> verifikasi + pengukuran.
 // Env tambahan: SUPABASE_DB_URL. Butuh pg_dump/pg_restore/psql (versi mayor sama dengan server) dan openssl.
-import { check, info, finish, svc, mk, mkUser, login, enrollTotp, elevate, URL_, ANON, SERVICE, env, snapshotSecurity, restoreSecurity, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
+import { check, info, finish, svc, mk, mkUser, login, enrollTotp, elevate, URL_, ANON, SERVICE, env, beginSecurityGuard, endSecurityGuard, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, writeFileSync, statSync, mkdirSync, rmSync, existsSync, readFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const sha = (b) => createHash("sha256").update(b).digest("hex");
 const PW = "Uji-Sandi-Panjang#2026", stamp = Date.now().toString(36), E = (n) => `${n}.${stamp}@uji.nusamora.test`;
 
 // setelan keamanan awal: seed menyalakan penegakan MFA (untuk menguji pemulihan setelan); nilai awal dikembalikan di akhir
-const sec0 = await snapshotSecurity(); info("setelan keamanan awal (dikembalikan di akhir)", sec0);
+const g0 = await beginSecurityGuard("dr.mjs"), sec0 = g0.rows; info("setelan keamanan awal (dikembalikan di akhir)", g0);
 const files = []; // {bucket,path,sha,bytes}
 try {
 // ---- seed: akun, admin ber-MFA, berkas Storage
@@ -105,7 +105,7 @@ console.log("METRIK " + JSON.stringify(metrics, null, 1)); writeFileSync("stack-
   check("Z1 berkas seed uji dihapus", left.length === 0, left.slice(0, 3).join(", "));
   const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
   check("Z2 akun seed uji dihapus", del.failed.length === 0, JSON.stringify(del));
-  check("Z3 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await restoreSecurity(sec0), JSON.stringify(sec0));
+  check("Z3 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await endSecurityGuard("dr.mjs", sec0), JSON.stringify(sec0));
   rmSync(WORK, { recursive: true, force: true });   // arsip backup + passphrase uji tidak ditinggalkan di runner/artefak
 }
 finish();

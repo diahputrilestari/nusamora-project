@@ -1,12 +1,12 @@
 // Skenario MFA pada GoTrue/PostgREST/Edge Runtime NYATA. Prasyarat: SQL skema + security-schema + security-mfa sudah diterapkan; fungsi admin ter-serve.
-import { check, info, finish, mk, svc, mkUser, login, enrollTotp, elevate, jwtClaims, fn, URL_, ANON, SERVICE, snapshotSecurity, restoreSecurity, prepareAdminsForMfaTest, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
+import { check, info, finish, mk, svc, mkUser, login, enrollTotp, elevate, jwtClaims, fn, URL_, ANON, SERVICE, beginSecurityGuard, endSecurityGuard, prepareAdminsForMfaTest, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 import { execFileSync } from "node:child_process";
 const PW = "Uji-Sandi-Panjang#2026";
 const stamp = Date.now().toString(36);
 const E = (n) => `${n}.${stamp}@uji.nusamora.test`;
 // ---- isolasi: lingkungan bisa berisi admin uji sisa run/uji lain dan penegakan MFA yang sudah menyala (staging dipakai berulang).
 // Nilai awal setelan keamanan dicatat lalu SELALU dikembalikan di akhir (finally), termasuk bila uji gagal di tengah.
-const sec0 = await snapshotSecurity(); info("setelan keamanan awal (dikembalikan di akhir)", sec0);
+const g0 = await beginSecurityGuard("mfa.mjs"), sec0 = g0.rows; info("setelan keamanan awal (dikembalikan di akhir)", g0);
 const prep = await prepareAdminsForMfaTest(); info("persiapan admin", prep);
 check("P0 tidak ada admin SUNGGUHAN aktif tanpa faktor MFA terverifikasi (prasyarat mengaktifkan penegakan)", prep.adminSungguhanTanpaFaktor === 0,
   `${prep.adminSungguhanTanpaFaktor} admin sungguhan belum mendaftarkan MFA: daftarkan TOTP untuk mereka atau nonaktifkan, lalu ulangi`);
@@ -107,7 +107,7 @@ const row = (await svc.from("admin_users").select("password_policy_at").eq("user
 const ok2 = await mk().auth.signInWithPassword({ email: E("sa"), password: "kopi-Hangat#Senja-4721" }); check("S10 login dengan password baru berhasil", !ok2.error, ok2.error?.message);
 const ev = await svc.from("security_events").select("kind").in("kind", ["admin_password_changed", "admin_mfa_approved", "admin_mfa_reset", "security_settings_changed"]); info("event keamanan tercatat", [...new Set((ev.data || []).map((e) => e.kind))]);
 } finally {
-  check("Z1 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await restoreSecurity(sec0), JSON.stringify(sec0));
+  check("Z1 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await endSecurityGuard("mfa.mjs", sec0), JSON.stringify(sec0));
   const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
   check("Z2 akun uji run ini dihapus (tidak ada admin uji tertinggal)", del.failed.length === 0 && del.deleted >= 5, JSON.stringify(del));
 }

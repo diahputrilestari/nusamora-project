@@ -77,3 +77,28 @@ export async function deleteTestUsers(ids) {
 }
 /** Semua akun domain uji dengan cap waktu run ini. */
 export async function testUserIdsWithStamp(stamp) { return (await allUsers()).filter((u) => isTestEmail(u.email) && u.email.includes("." + stamp + "@")).map((u) => u.id); }
+/**
+ * Pengaman setelan keamanan untuk uji yang mengubahnya sementara. Snapshot disimpan di security_events SEBELUM setelan
+ * diubah; bila run sebelumnya terputus (dibatalkan/timeout sehingga finally tidak jalan), snapshot terbuka itu yang dipakai
+ * dan dipulihkan dulu, sehingga keadaan "penegakan dimatikan uji" tidak pernah tercatat sebagai nilai awal.
+ */
+const SNAP_OPEN = "uji_setelan_snapshot", SNAP_DONE = "uji_setelan_selesai";
+const validSnap = (rows) => Array.isArray(rows) && rows.length === 2 && rows.every((r) => ["admin_mfa_required", "admin_password_policy_required"].includes(r?.key) && typeof r.value === "boolean");
+export async function beginSecurityGuard(tag) {
+  const last = await svc.from("security_events").select("id,kind,detail").in("kind", [SNAP_OPEN, SNAP_DONE]).eq("actor", tag).order("id", { ascending: false }).limit(1);
+  if (last.error) throw new Error("security_events: " + last.error.message);
+  let rows, recovered = false;
+  if (last.data?.[0]?.kind === SNAP_OPEN && validSnap(last.data[0].detail?.settings)) {
+    rows = last.data[0].detail.settings; recovered = true;
+    if (!(await restoreSecurity(rows))) throw new Error("gagal memulihkan setelan dari run yang terputus");
+  } else rows = await snapshotSecurity();
+  if (!validSnap(rows)) throw new Error("setelan keamanan tidak lengkap: " + JSON.stringify(rows));
+  const ins = await svc.from("security_events").insert({ kind: SNAP_OPEN, actor: tag, detail: { settings: rows, recovered } });
+  if (ins.error) throw new Error("catat snapshot: " + ins.error.message);
+  return { rows, recovered };
+}
+export async function endSecurityGuard(tag, rows) {
+  const ok = await restoreSecurity(rows);
+  if (ok) { const r = await svc.from("security_events").insert({ kind: SNAP_DONE, actor: tag, detail: {} }); if (r.error) return false; }
+  return ok;
+}

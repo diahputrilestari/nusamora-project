@@ -236,19 +236,20 @@ jobs:
         run: |
           set -a; . "$RUNNER_TEMP/stack.env"; set +a
           SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY SUPABASE_DB_URL=$DB_URL node dr.mjs 2>&1 | tee "$RUNNER_TEMP/dr.log"; exit ${PIPESTATUS[0]}
-      - name: "Uji MFA diulang pada lingkungan yang SAMA (meniru staging: penegakan sudah menyala + admin uji sisa tanpa faktor)"
+      - name: "Uji MFA diulang pada lingkungan yang SAMA (meniru staging: run sebelumnya terputus saat penegakan dimatikan + admin uji sisa tanpa faktor)"
         id: mfa2
         continue-on-error: true
         working-directory: ops/stack
         run: |
           set -a; . "$RUNNER_TEMP/stack.env"; set +a
           psql "$DB_URL" -v ON_ERROR_STOP=1 -q \
-            -c "update public.security_settings set value = 'true' where key = 'admin_mfa_required'" \
+            -c "update public.security_settings set value = 'false' where key = 'admin_mfa_required'" \
+            -c "insert into public.security_events (kind, actor, detail) values ('uji_setelan_snapshot', 'mfa.mjs', jsonb_build_object('settings', jsonb_build_array(jsonb_build_object('key', 'admin_mfa_required', 'value', true), jsonb_build_object('key', 'admin_password_policy_required', 'value', false))))" \
             -c "insert into auth.users (id, email) values ('d0000000-0000-4000-8000-0000000000aa', 'sisa.admin@uji.nusamora.test') on conflict do nothing" \
             -c "insert into public.admin_users (user_id, role, active) values ('d0000000-0000-4000-8000-0000000000aa', 'support', true) on conflict (user_id) do update set active = true"
           set +e; SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY node mfa.mjs 2>&1 | tee "$RUNNER_TEMP/mfa2.log"; rc=${PIPESTATUS[0]}; set -e
           st=$(psql "$DB_URL" -Atc "select (select value::text from public.security_settings where key = 'admin_mfa_required') || '|' || (select active::text from public.admin_users where user_id = 'd0000000-0000-4000-8000-0000000000aa')")
-          echo "sesudah: admin_mfa_required|admin_sisa_aktif = $st (harus true|false: setelan awal dipulihkan, admin uji sisa dinonaktifkan bukan dihapus)"
+          echo "sesudah: admin_mfa_required|admin_sisa_aktif = $st (harus true|false: nilai sebelum run terputus dipulihkan, admin uji sisa dinonaktifkan bukan dihapus)"
           [ "$st" = "true|false" ] || exit 1
           exit $rc
       - name: Proyek Supabase lokal (fase B - CAPTCHA)
