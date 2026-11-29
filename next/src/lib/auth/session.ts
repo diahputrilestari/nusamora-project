@@ -32,8 +32,7 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 export async function requireUser(locale: Locale, returnTo: string): Promise<User> {
   const user = await getCurrentUser();
   if (!user) {
-    redirect({ href: { pathname: "/login", query: { next: safeNextPath(returnTo) } }, locale });
-    throw new Error("unreachable");
+    return redirect({ href: { pathname: "/login", query: { next: safeNextPath(returnTo) } }, locale });
   }
   return user;
 }

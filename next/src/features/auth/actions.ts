@@ -20,7 +20,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   const password = String(form.get("password") ?? "");
   const next = safeNextPath(form.get("next"), "/");
   if (!EMAIL.test(email) || password.length < 6 || password.length > 128) return { error: "input" };
-  let sb;
+  let sb: Awaited<ReturnType<typeof createClient>>;
   try { sb = await createClient(); } catch (e) { log.error("auth_client_unavailable", { err: e }); return { error: "unavailable" }; }
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) {

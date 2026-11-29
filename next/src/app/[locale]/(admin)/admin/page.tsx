@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Badge, EmptyState } from "@/components/ui/States";
 import { getAdminContext } from "@/lib/auth/session";
-import type { Locale } from "@/lib/routing/routes";
+import { toLocale } from "@/lib/routing/routes";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /** Kerangka admin (modul dimigrasikan di Fase 5). Otorisasi sudah dicek di layout grup. */
-export default async function AdminHome({ params }: { params: Promise<{ locale: Locale }> }) {
-  const { locale } = await params;
+export default async function AdminHome({ params }: { params: Promise<{ locale: string }> }) {
+  const locale = toLocale((await params).locale);
   setRequestLocale(locale);
   const t = await getTranslations("admin");
   const ctx = await getAdminContext();

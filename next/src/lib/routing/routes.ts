@@ -95,3 +95,6 @@ export function hrefFor(route: InternalRoute, locale: Locale): string {
   if (locale === DEFAULT_LOCALE) return p;
   return p === "/" ? `/${locale}` : `/${locale}${p}`;
 }
+
+/** Mempersempit string locale dari params rute (Next mengetik params sebagai string). */
+export const toLocale = (s: string | undefined): Locale => (isLocale(s) ? s : DEFAULT_LOCALE);

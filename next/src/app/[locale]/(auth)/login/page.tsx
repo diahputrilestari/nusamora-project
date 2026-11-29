@@ -5,18 +5,18 @@ import { LoginForm } from "@/features/auth/LoginForm";
 import { redirect } from "@/i18n/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/auth/redirect";
-import type { Locale } from "@/lib/routing/routes";
+import { toLocale } from "@/lib/routing/routes";
 
-type Props = { params: Promise<{ locale: Locale }>; searchParams: Promise<{ next?: string | string[] }> };
+type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale } = await params;
+  const locale = toLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: "auth" });
   return { title: t("title"), robots: { index: false, follow: false } };
 }
 
 export default async function LoginPage({ params, searchParams }: Props) {
-  const { locale } = await params;
+  const locale = toLocale((await params).locale);
   setRequestLocale(locale);
   const sp = await searchParams;
   const next = safeNextPath(Array.isArray(sp.next) ? sp.next[0] : sp.next, locale === "en" ? "/en/dashboard" : "/akun");

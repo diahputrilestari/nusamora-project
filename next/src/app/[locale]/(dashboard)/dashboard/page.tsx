@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
 import { logoutAction } from "@/features/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
-import type { Locale } from "@/lib/routing/routes";
+import { toLocale } from "@/lib/routing/routes";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /** Kerangka dashboard pelanggan (fitur dimigrasikan di Fase 3). Data pribadi tidak pernah dirender statis. */
-export default async function DashboardPage({ params }: { params: Promise<{ locale: Locale }> }) {
-  const { locale } = await params;
+export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
+  const locale = toLocale((await params).locale);
   setRequestLocale(locale);
   const t = await getTranslations("dashboard");
   const user = await getCurrentUser();
