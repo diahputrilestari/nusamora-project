@@ -1,6 +1,6 @@
 // Uji backup/restore END-TO-END pada Postgres+Storage NYATA: seed -> backup (DB terenkripsi + Storage) -> kerusakan -> restore -> verifikasi + pengukuran.
 // Env tambahan: SUPABASE_DB_URL. Butuh pg_dump/pg_restore/psql (versi mayor sama dengan server) dan openssl.
-import { check, info, finish, svc, mk, mkUser, login, enrollTotp, elevate, URL_, ANON, SERVICE, env, beginSecurityGuard, endSecurityGuard, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
+import { check, info, finish, cap, svc, mk, mkUser, login, enrollTotp, elevate, URL_, ANON, SERVICE, env, beginSecurityGuard, endSecurityGuard, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, writeFileSync, statSync, mkdirSync, rmSync, existsSync, readFileSync } from "node:fs";
@@ -94,8 +94,8 @@ const prof = await svc.from("profiles").select("id", { count: "exact", head: tru
 const st = (await svc.from("security_settings").select("value").eq("key", "admin_mfa_required").single()).data; check("pengaturan penegakan MFA kembali ke true", st?.value === true, JSON.stringify(st));
 // fungsional: admin masih bisa login + TOTP lama masih valid (mfa_factors dipulihkan)
 let fx = null; try { const A2 = await login(E("adm"), PW); const tok = await elevate(A2.c, factor); const me = (await A2.c.rpc("my_admin")).data; fx = me.mfa; check("admin: login password lama + TOTP lama masih valid setelah restore", me.mfa.aal === "aal2" && me.mfa.needed === false, JSON.stringify(me.mfa)); } catch (e) { check("admin: login + TOTP setelah restore", false, e.message); }
-const cust = await mk().auth.signInWithPassword({ email: E("u20"), password: PW }); check("pelanggan yang tidak dihapus tetap bisa login", !cust.error, cust.error?.message);
-const del = await mk().auth.signInWithPassword({ email: E("u3"), password: PW }); check("akun yang dihapus sebelum bencana dipulihkan & bisa login", !del.error, del.error?.message);
+const cust = await mk().auth.signInWithPassword({ email: E("u20"), password: PW, options: cap() }); check("pelanggan yang tidak dihapus tetap bisa login", !cust.error, cust.error?.message);
+const del = await mk().auth.signInWithPassword({ email: E("u3"), password: PW, options: cap() }); check("akun yang dihapus sebelum bencana dipulihkan & bisa login", !del.error, del.error?.message);
 const metrics = { waktu_detik: { backup_db: bdb.ms / 1000, backup_storage: bst.ms / 1000, restore_db: rdb.ms / 1000, restore_storage: rst.ms / 1000, total_pemulihan: (rdb.ms + rst.ms) / 1000 }, ukuran_byte: sizes, data_seed: { tabel: tables.length, total_baris: rowsBefore, berkas: files.length, byte_berkas: totalBytes }, berkas_dipulihkan: { sukses: okFiles, dari: files.length, restore_storage_cocok: m ? Number(m[1]) : null, restore_storage_gagal: m ? Number(m[2]) : null }, selisih_baris: delta, selisih_sidik_jari: diffLines.length };
 console.log("METRIK " + JSON.stringify(metrics, null, 1)); writeFileSync("stack-results/dr-metrics.json", JSON.stringify(metrics, null, 1));
 } finally {
@@ -103,8 +103,8 @@ console.log("METRIK " + JSON.stringify(metrics, null, 1)); writeFileSync("stack-
   for (const f of files) await svc.storage.from(f.bucket).remove([f.path]);
   const left = []; for (const f of files) { const d = await svc.storage.from(f.bucket).download(f.path); if (!d.error) left.push(f.path); }
   check("Z1 berkas seed uji dihapus", left.length === 0, left.slice(0, 3).join(", "));
-  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
-  check("Z2 akun seed uji dihapus", del.failed.length === 0, JSON.stringify(del));
+  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp)); const sisa = (await testUserIdsWithStamp(stamp)).length;
+  check("Z2 akun seed uji dihapus", del.failed.length === 0 && sisa === 0, JSON.stringify({ ...del, sisa }));
   check("Z3 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await endSecurityGuard("dr.mjs", sec0), JSON.stringify(sec0));
   rmSync(WORK, { recursive: true, force: true });   // arsip backup + passphrase uji tidak ditinggalkan di runner/artefak
 }

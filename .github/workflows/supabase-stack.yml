@@ -208,6 +208,13 @@ jobs:
         if: always()
         continue-on-error: true
         run: docker logs supabase_realtime_sbproj 2>&1 | grep -v -i "jwt\|secret\|key" | tail -40 | cut -c1-240
+      - name: "Prasyarat CAPTCHA Auth (fase A: CAPTCHA mati, tanpa token)"
+        id: capprobeA
+        continue-on-error: true
+        working-directory: ops/stack
+        run: |
+          set -a; . "$RUNNER_TEMP/stack.env"; set +a
+          SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY node captcha-probe.mjs
       - name: "Uji MFA (GoTrue/PostgREST/Edge nyata)"
         id: mfa
         continue-on-error: true
@@ -264,11 +271,29 @@ jobs:
           cd "$GITHUB_WORKSPACE" && ops/stack/apply-sql.sh | tail -1
           cd "$GITHUB_WORKSPACE/ops/stack"
           SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY node captcha.mjs 2>&1 | tee "$RUNNER_TEMP/captcha.log"; exit ${PIPESTATUS[0]}
+      - name: "Fase B (kondisi staging: CAPTCHA menyala): prasyarat + uji MFA + backup/restore dengan token CAPTCHA"
+        id: capverify
+        continue-on-error: true
+        working-directory: ops/stack
+        env: { CAPTCHA_TOKEN: "XXXX.DUMMY.TOKEN.XXXX" }
+        run: |
+          set -a; . "$RUNNER_TEMP/stack.env"; set +a
+          export SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY SUPABASE_DB_URL=$DB_URL
+          ( cd "$PROJ" && nohup supabase functions serve --env-file "$RUNNER_TEMP/fn.env" > "$RUNNER_TEMP/fnB.log" 2>&1 & )
+          for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: http://localhost' "$API_URL/functions/v1/admin-password"); [ "$c" = "204" ] && break; sleep 2; done
+          echo "fase B admin-password OPTIONS -> $c"; test "$c" = "204"
+          set +e; rc=0
+          node captcha-probe.mjs 2>&1 | tee "$RUNNER_TEMP/capprobeB.log"; [ ${PIPESTATUS[0]} -eq 0 ] || rc=1
+          node mfa.mjs 2>&1 | tee "$RUNNER_TEMP/mfaB.log"; [ ${PIPESTATUS[0]} -eq 0 ] || rc=1
+          node dr.mjs 2>&1 | tee "$RUNNER_TEMP/drB.log"; [ ${PIPESTATUS[0]} -eq 0 ] || rc=1
+          # kontrol negatif: tanpa token, login di fase B HARUS ditolak captcha (membuktikan CAPTCHA benar-benar menyala)
+          CAPTCHA_TOKEN= node -e 'import("./lib.mjs").then(async ({ mk }) => { const r = await mk().auth.signInWithPassword({ email: "x@uji.nusamora.test", password: "x" }); const ok = !!r.error && /captcha/i.test(r.error.message); console.log((ok ? "PASS" : "FAIL") + " kontrol: tanpa token ditolak captcha -> " + r.error?.message); process.exit(ok ? 0 : 1); })' || rc=1
+          exit $rc
       - name: Kumpulkan hasil
         if: always()
         run: |
           mkdir -p out; cp -r ops/stack/stack-results out/ 2>/dev/null || true
-          for f in mfa mfa2 authlimits dr captcha fn dating-db dating dating-ui content-protection customer-features guest-db; do cp "$RUNNER_TEMP/$f.log" out/ 2>/dev/null || true; done
+          for f in mfa mfa2 capprobeB mfaB drB authlimits dr captcha fn dating-db dating dating-ui content-protection customer-features guest-db; do cp "$RUNNER_TEMP/$f.log" out/ 2>/dev/null || true; done
           cd ops/stack && ls dr-work 2>/dev/null | head -0
       - if: always()
         uses: actions/upload-artifact@v4
@@ -276,5 +301,5 @@ jobs:
       - name: Ringkasan
         if: always()
         run: |
-          echo "mfa=${{ steps.mfa.outcome }} mfa2=${{ steps.mfa2.outcome }} authlimits=${{ steps.authlimits.outcome }} dr=${{ steps.dr.outcome }} captcha=${{ steps.captcha.outcome }} datingdb=${{ steps.datingdb.outcome }} datingui=${{ steps.datingui.outcome }} dating=${{ steps.dating.outcome }} contentprot=${{ steps.contentprot.outcome }} custfeat=${{ steps.custfeat.outcome }} guestdb=${{ steps.guestdb.outcome }} tplmeta=${{ steps.tplmeta.outcome }} admdash=${{ steps.admdash.outcome }} admcust=${{ steps.admcust.outcome }} admtpl=${{ steps.admtpl.outcome }} admtx=${{ steps.admtx.outcome }} admsup=${{ steps.admsup.outcome }} admplans=${{ steps.admplans.outcome }} admreports=${{ steps.admreports.outcome }} admcontent=${{ steps.admcontent.outcome }} admnotif=${{ steps.admnotif.outcome }} admsettings=${{ steps.admsettings.outcome }} admroles=${{ steps.admroles.outcome }} admaffiliate=${{ steps.admaffiliate.outcome }} admlive=${{ steps.admlive.outcome }} admasset=${{ steps.admasset.outcome }}"
-          test "${{ steps.mfa.outcome }}" = success -a "${{ steps.mfa2.outcome }}" = success -a "${{ steps.authlimits.outcome }}" = success -a "${{ steps.dr.outcome }}" = success -a "${{ steps.captcha.outcome }}" = success -a "${{ steps.datingdb.outcome }}" = success -a "${{ steps.dating.outcome }}" = success -a "${{ steps.datingui.outcome }}" = success -a "${{ steps.contentprot.outcome }}" = success -a "${{ steps.custfeat.outcome }}" = success -a "${{ steps.guestdb.outcome }}" = success -a "${{ steps.tplmeta.outcome }}" = success -a "${{ steps.admdash.outcome }}" = success -a "${{ steps.admcust.outcome }}" = success -a "${{ steps.admtpl.outcome }}" = success -a "${{ steps.admtx.outcome }}" = success -a "${{ steps.admsup.outcome }}" = success -a "${{ steps.admplans.outcome }}" = success -a "${{ steps.admreports.outcome }}" = success -a "${{ steps.analyticsdb.outcome }}" = success -a "${{ steps.analyticsfn.outcome }}" = success -a "${{ steps.admcontent.outcome }}" = success -a "${{ steps.admnotif.outcome }}" = success -a "${{ steps.admsettings.outcome }}" = success -a "${{ steps.admroles.outcome }}" = success -a "${{ steps.admaffiliate.outcome }}" = success -a "${{ steps.admlive.outcome }}" = success -a "${{ steps.admasset.outcome }}" = success
+          echo "capprobeA=${{ steps.capprobeA.outcome }} mfa=${{ steps.mfa.outcome }} mfa2=${{ steps.mfa2.outcome }} capverify=${{ steps.capverify.outcome }} authlimits=${{ steps.authlimits.outcome }} dr=${{ steps.dr.outcome }} captcha=${{ steps.captcha.outcome }} datingdb=${{ steps.datingdb.outcome }} datingui=${{ steps.datingui.outcome }} dating=${{ steps.dating.outcome }} contentprot=${{ steps.contentprot.outcome }} custfeat=${{ steps.custfeat.outcome }} guestdb=${{ steps.guestdb.outcome }} tplmeta=${{ steps.tplmeta.outcome }} admdash=${{ steps.admdash.outcome }} admcust=${{ steps.admcust.outcome }} admtpl=${{ steps.admtpl.outcome }} admtx=${{ steps.admtx.outcome }} admsup=${{ steps.admsup.outcome }} admplans=${{ steps.admplans.outcome }} admreports=${{ steps.admreports.outcome }} admcontent=${{ steps.admcontent.outcome }} admnotif=${{ steps.admnotif.outcome }} admsettings=${{ steps.admsettings.outcome }} admroles=${{ steps.admroles.outcome }} admaffiliate=${{ steps.admaffiliate.outcome }} admlive=${{ steps.admlive.outcome }} admasset=${{ steps.admasset.outcome }}"
+          test "${{ steps.capprobeA.outcome }}" = success -a "${{ steps.mfa.outcome }}" = success -a "${{ steps.mfa2.outcome }}" = success -a "${{ steps.capverify.outcome }}" = success -a "${{ steps.authlimits.outcome }}" = success -a "${{ steps.dr.outcome }}" = success -a "${{ steps.captcha.outcome }}" = success -a "${{ steps.datingdb.outcome }}" = success -a "${{ steps.dating.outcome }}" = success -a "${{ steps.datingui.outcome }}" = success -a "${{ steps.contentprot.outcome }}" = success -a "${{ steps.custfeat.outcome }}" = success -a "${{ steps.guestdb.outcome }}" = success -a "${{ steps.tplmeta.outcome }}" = success -a "${{ steps.admdash.outcome }}" = success -a "${{ steps.admcust.outcome }}" = success -a "${{ steps.admtpl.outcome }}" = success -a "${{ steps.admtx.outcome }}" = success -a "${{ steps.admsup.outcome }}" = success -a "${{ steps.admplans.outcome }}" = success -a "${{ steps.admreports.outcome }}" = success -a "${{ steps.analyticsdb.outcome }}" = success -a "${{ steps.analyticsfn.outcome }}" = success -a "${{ steps.admcontent.outcome }}" = success -a "${{ steps.admnotif.outcome }}" = success -a "${{ steps.admsettings.outcome }}" = success -a "${{ steps.admroles.outcome }}" = success -a "${{ steps.admaffiliate.outcome }}" = success -a "${{ steps.admlive.outcome }}" = success -a "${{ steps.admasset.outcome }}" = success

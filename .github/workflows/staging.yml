@@ -97,22 +97,34 @@ jobs:
           echo "  Pastikan MFA TOTP aktif, Confirm email mati, CAPTCHA mati. Lalu jalankan phase=verify."
 
       # ---------------- verify ----------------
+      # Auth staging bisa mewajibkan CAPTCHA (dinyalakan untuk fase captcha). Klien sungguhan mengirim token; harness memakai token uji
+      # Cloudflare yang hanya diterima bila proyek memakai SECRET uji Turnstile. Langkah ini gagal keras (tanpa continue-on-error)
+      # sehingga uji yang merusak data (backup/restore) tidak pernah dimulai bila Auth tidak bisa dipakai.
+      - name: "[verify] Prasyarat CAPTCHA Auth (tanpa membuat akun)"
+        id: capprobe
+        if: inputs.phase == 'verify'
+        working-directory: ops/stack
+        env: { CAPTCHA_TOKEN: "XXXX.DUMMY.TOKEN.XXXX" }
+        run: node captcha-probe.mjs
       - name: "[verify] Uji MFA"
         id: mfa
         if: inputs.phase == 'verify'
         continue-on-error: true
+        env: { CAPTCHA_TOKEN: "XXXX.DUMMY.TOKEN.XXXX" }
         working-directory: ops/stack
         run: node mfa.mjs 2>&1 | tee "$RUNNER_TEMP/mfa.log"; exit ${PIPESTATUS[0]}
       - name: "[verify] Uji backup/restore (MENGHAPUS & memulihkan data staging)"
         id: dr
         if: inputs.phase == 'verify'
         continue-on-error: true
+        env: { CAPTCHA_TOKEN: "XXXX.DUMMY.TOKEN.XXXX" }
         working-directory: ops/stack
         run: node dr.mjs 2>&1 | tee "$RUNNER_TEMP/dr.log"; exit ${PIPESTATUS[0]}
       - name: "[verify] Uji batas Auth & lockout (terakhir: membanjiri endpoint dari IP runner)"
         id: authlimits
         if: inputs.phase == 'verify'
         continue-on-error: true
+        env: { CAPTCHA_TOKEN: "XXXX.DUMMY.TOKEN.XXXX" }
         working-directory: ops/stack
         run: HOOK_ENABLED=false SIGNIN_LIMIT=30 node authlimits.mjs 2>&1 | tee "$RUNNER_TEMP/authlimits.log"; exit ${PIPESTATUS[0]}
 

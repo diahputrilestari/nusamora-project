@@ -1,5 +1,5 @@
 // Skenario MFA pada GoTrue/PostgREST/Edge Runtime NYATA. Prasyarat: SQL skema + security-schema + security-mfa sudah diterapkan; fungsi admin ter-serve.
-import { check, info, finish, mk, svc, mkUser, login, enrollTotp, elevate, jwtClaims, fn, URL_, ANON, SERVICE, beginSecurityGuard, endSecurityGuard, prepareAdminsForMfaTest, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
+import { check, info, finish, cap, mk, svc, mkUser, login, enrollTotp, elevate, jwtClaims, fn, URL_, ANON, SERVICE, beginSecurityGuard, endSecurityGuard, prepareAdminsForMfaTest, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 import { execFileSync } from "node:child_process";
 const PW = "Uji-Sandi-Panjang#2026";
 const stamp = Date.now().toString(36);
@@ -104,11 +104,11 @@ f = await fn("admin-password", tok1, { new_password: "kopi-Hangat#Senja-4721" })
 f = await fn("admin-password", Cu.token, { new_password: "kopi-Hangat#Senja-4721" }); check("S10 pelanggan -> 403", f.status === 403, f.status);
 f = await fn("admin-password", tok2, { new_password: "kopi-Hangat#Senja-4721" }); check("S10 password kuat oleh admin aal2 -> 200", f.status === 200, JSON.stringify(f.body));
 const row = (await svc.from("admin_users").select("password_policy_at").eq("user_id", sa.id).single()).data; check("S10 password_policy_at tercatat", !!row?.password_policy_at);
-const ok2 = await mk().auth.signInWithPassword({ email: E("sa"), password: "kopi-Hangat#Senja-4721" }); check("S10 login dengan password baru berhasil", !ok2.error, ok2.error?.message);
+const ok2 = await mk().auth.signInWithPassword({ email: E("sa"), password: "kopi-Hangat#Senja-4721", options: cap() }); check("S10 login dengan password baru berhasil", !ok2.error, ok2.error?.message);
 const ev = await svc.from("security_events").select("kind").in("kind", ["admin_password_changed", "admin_mfa_approved", "admin_mfa_reset", "security_settings_changed"]); info("event keamanan tercatat", [...new Set((ev.data || []).map((e) => e.kind))]);
 } finally {
   check("Z1 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await endSecurityGuard("mfa.mjs", sec0), JSON.stringify(sec0));
-  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
-  check("Z2 akun uji run ini dihapus (tidak ada admin uji tertinggal)", del.failed.length === 0 && del.deleted >= 5, JSON.stringify(del));
+  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp)); const sisa = (await testUserIdsWithStamp(stamp)).length;
+  check("Z2 akun uji run ini dihapus (tidak ada admin uji tertinggal)", del.failed.length === 0 && sisa === 0, JSON.stringify({ ...del, sisa }));
 }
 finish();

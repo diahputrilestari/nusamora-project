@@ -6,6 +6,10 @@ import { appendFileSync, mkdirSync } from "node:fs";
 export const env = (k, d) => { const v = process.env[k] ?? d; if (v === undefined) { console.error("env wajib:", k); process.exit(2); } return v; };
 export const URL_ = env("SUPABASE_URL").replace(/\/$/, ""), ANON = env("SUPABASE_ANON_KEY"), SERVICE = env("SUPABASE_SERVICE_ROLE_KEY");
 export const ORIGIN = env("ORIGIN", "http://localhost");
+// CAPTCHA Auth (Turnstile): bila lingkungan mewajibkannya, klien sungguhan mengirim token. CAPTCHA_TOKEN diisi workflow staging
+// dengan token uji Cloudflare (hanya diterima bila proyek memakai SECRET uji Turnstile). Kosong = tidak dikirim (stack lokal).
+export const CAPTCHA_TOKEN = process.env.CAPTCHA_TOKEN || "";
+export const cap = (o = {}) => (CAPTCHA_TOKEN ? { ...o, captchaToken: CAPTCHA_TOKEN } : o);
 export const mk = (key = ANON) => createClient(URL_, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 export const svc = mk(SERVICE);
 // ---- TOTP (RFC 6238, SHA-1, 30 dtk, 6 digit)
@@ -24,7 +28,7 @@ export function check(name, cond, detail = "") { results.push({ name, ok: !!cond
 export function info(name, data) { results.push({ name, info: data }); console.log("INFO ", name, JSON.stringify(data)); }
 export function finish() { const f = results.filter((r) => r.ok === false).length; appendFileSync(`stack-results/${tag}.json`, JSON.stringify({ tag, at: new Date().toISOString(), failed: f, results }, null, 1)); console.log(f ? `GAGAL ${f}` : `SEMUA LULUS (${results.filter((r) => r.ok).length})`); process.exit(f ? 1 : 0); }
 export async function mkUser(email, password, meta = {}) { const r = await svc.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: meta }); if (r.error) throw new Error("createUser " + email + ": " + r.error.message); return r.data.user; }
-export async function login(email, password) { const c = mk(); const r = await c.auth.signInWithPassword({ email, password }); if (r.error) throw new Error("login " + email + ": " + r.error.message); return { c, session: r.data.session, token: r.data.session.access_token }; }
+export async function login(email, password) { const c = mk(); const r = await c.auth.signInWithPassword({ email, password, options: cap() }); if (r.error) throw new Error("login " + email + ": " + r.error.message); return { c, session: r.data.session, token: r.data.session.access_token }; }
 export async function enrollTotp(c, name = "uji") { const e = await c.auth.mfa.enroll({ factorType: "totp", friendlyName: name + "-" + Math.random().toString(36).slice(2, 7) }); if (e.error) throw new Error("enroll: " + e.error.message); const v = await c.auth.mfa.challengeAndVerify({ factorId: e.data.id, code: await freshCode(e.data.totp.secret) }); if (v.error) throw new Error("verify: " + v.error.message); return { factorId: e.data.id, secret: e.data.totp.secret }; }
 export async function elevate(c, factor) { const v = await c.auth.mfa.challengeAndVerify({ factorId: factor.factorId, code: await freshCode(factor.secret) }); if (v.error) throw new Error("elevate: " + v.error.message); const s = await c.auth.getSession(); return s.data.session.access_token; }
 export async function fn(name, token, body, extra = {}) { const r = await fetch(`${URL_}/functions/v1/${name}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON, Origin: ORIGIN, ...(token ? { Authorization: "Bearer " + token } : {}), ...extra }, body: JSON.stringify(body) }); let j = null; try { j = await r.json(); } catch {} return { status: r.status, body: j, headers: r.headers }; }

@@ -1,10 +1,10 @@
 // Batas Auth & lockout pada GoTrue NYATA. Config CI: sign_in_sign_ups=20 / 5 mnt per IP, email_sent=2, hook password_verification_attempt aktif.
-import { check, info, finish, mk, svc, mkUser, URL_, ANON, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
+import { check, info, finish, cap, mk, svc, mkUser, URL_, ANON, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 const PW = "Uji-Sandi-Panjang#2026", stamp = Date.now().toString(36), E = (n) => `${n}.${stamp}@uji.nusamora.test`;
 const LIMIT = Number(process.env.SIGNIN_LIMIT || 20);
 try {
 const L = await mkUser(E("lock"), PW), M = await mkUser(E("other"), PW);
-const tryLogin = async (email, pw) => { const r = await mk().auth.signInWithPassword({ email, password: pw }); return r; };
+const tryLogin = async (email, pw) => { const r = await mk().auth.signInWithPassword({ email, password: pw, options: cap() }); return r; };
 const HOOK = process.env.HOOK_ENABLED !== "false"; // false = plan Supabase tanpa Auth Hook (Free): lockout per-akun TIDAK aktif
 if (HOOK) {
 // 1. brute-force per akun (hook): 4 gagal -> masih normal
@@ -36,22 +36,22 @@ const is429 = (e) => e && (e.status === 429 || /rate limit|too many/i.test(e.mes
 async function probe(label, fnc, n = LIMIT + 25) { let first = null, c429 = 0; for (let i = 0; i < n; i++) { const r = await fnc(i); if (is429(r?.error)) { c429++; first ??= i + 1; } } info("5 probe " + label, { dikirim: n, diblokir429: c429, blokirMulaiKePermintaan: first }); return first; }
 const pSignIn = await probe("signInWithPassword (kredensial salah)", (i) => tryLogin(E("flood" + (i % 3)), "x"));
 const pRefresh = await probe("refreshSession (token tak valid)", () => mk().auth.refreshSession({ refresh_token: "tidak-valid-" + Math.random() }));
-const pOtp = await probe("verifyOtp (kode salah)", () => mk().auth.verifyOtp({ email: E("office2"), token: "123456", type: "email" }));
-const pSignUp = await probe("signUp (email baru)", (i) => mk().auth.signUp({ email: E("flsu" + i), password: PW }));
+const pOtp = await probe("verifyOtp (kode salah)", () => mk().auth.verifyOtp({ email: E("office2"), token: "123456", type: "email", options: cap() }));
+const pSignUp = await probe("signUp (email baru)", (i) => mk().auth.signUp({ email: E("flsu" + i), password: PW, options: cap() }));
 info("5 batas per-IP bawaan GoTrue pada stack lokal (TEMUAN: tidak teramati 429; batas per-IP harus dikonfirmasi di dashboard Supabase hosted, kontrol efektif yang terbukti = lockout per-akun)", { pSignIn, pRefresh, pOtp, pSignUp, teramati429: [pSignIn, pRefresh, pOtp, pSignUp].some((x) => x) });
 const afterFlood = await tryLogin(E("office0"), PW); info("5 login sah SESAAT setelah banjir dari IP yang sama (efek IP bersama)", { diblokir: !!afterFlood.error, pesan: afterFlood.error?.message, status: afterFlood.error?.status });
 // pencegah penguncian pengguna sah: login sah dari akun lain TIDAK boleh terkunci oleh banjir kredensial salah pada akun lain (kunci per-akun)
 const stillOk = await tryLogin(E("other"), PW); info("5 akun 'other' (tak ikut diserang) setelah banjir", { diblokir: !!stillOk.error, pesan: stillOk.error?.message });
 // 6. reset password
-const rs = []; for (let i = 0; i < 4; i++) { const r = await mk().auth.resetPasswordForEmail(E("office1")); rs.push(r.error ? (r.error.status || r.error.message) : "ok"); }
+const rs = []; for (let i = 0; i < 4; i++) { const r = await mk().auth.resetPasswordForEmail(E("office1"), cap()); rs.push(r.error ? (r.error.status || r.error.message) : "ok"); }
 info("6 reset password beruntun untuk satu email", rs);
 check("6 reset password dibatasi setelah beberapa kali", rs.some((x) => x === 429 || /rate/i.test(String(x))), JSON.stringify(rs));
 // 7. sign-up (email konfirmasi)
-const su = []; for (let i = 0; i < 3; i++) { const r = await mk().auth.signUp({ email: E("su" + i), password: PW }); su.push(r.error ? (r.error.status || r.error.message) : "ok"); }
+const su = []; for (let i = 0; i < 3; i++) { const r = await mk().auth.signUp({ email: E("su" + i), password: PW, options: cap() }); su.push(r.error ? (r.error.status || r.error.message) : "ok"); }
 info("7 signUp berturut-turut", su);
 } finally {
   // akun uji run ini (domain uji) dihapus agar staging tidak menumpuk akun berpassword yang tertulis di repo
-  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
-  check("Z1 akun uji run ini dihapus", del.failed.length === 0, JSON.stringify(del));
+  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp)); const sisa = (await testUserIdsWithStamp(stamp)).length;
+  check("Z1 akun uji run ini dihapus", del.failed.length === 0 && sisa === 0, JSON.stringify({ ...del, sisa }));
 }
 finish();
