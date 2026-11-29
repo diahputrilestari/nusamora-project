@@ -8,6 +8,10 @@ const BASE = { title: "Pernikahan Uji", template_id: "romantic-garden", category
 const INV = {
   "uji-undangan": { ...BASE, content: { names: { a: "Dewi", b: "Raka" }, welcome: "Dengan hormat,\nkami mengundang Anda.", event: { start: "10:00", end: "12:00", tz: "WIB", venue: "Gedung Serbaguna", address: "Jl. Melati 1, Solo", maps: "https://maps.google.com/?q=solo" }, photos: { cover: "" }, features: { rsvp: true, guestbook: true } } },
   "xss-undangan": { ...BASE, content: { names: { a: "<img src=x onerror=window.__xss=1>", b: "<script>window.__xss=1</script>" }, welcome: "<b>tebal</b>", event: { venue: "<i>x</i>", maps: "javascript:window.__xss=1" }, photos: { cover: "javascript:window.__xss=1" } } },
+  "foto-asing": { ...BASE, content: { names: { a: "Foto", b: "Asing" }, photos: { cover: "https://evil.example/tracker.png" } } },
+  // slug yang bertabrakan dengan rute tercadang: TIDAK boleh pernah diminta oleh aplikasi
+  "paket": { ...BASE, content: { names: { a: "Tidak", b: "Boleh" } } },
+  "masuk": { ...BASE, content: { names: { a: "Tidak", b: "Boleh" } } },
   "tanpa-fitur": { ...BASE, content: { names: { a: "Siti" }, features: { rsvp: false, guestbook: false } } },
 };
 const json = (res, status, body) => { res.writeHead(status, { "Content-Type": "application/json", ...CORS }); res.end(JSON.stringify(body)); };
@@ -17,6 +21,15 @@ http.createServer((req, res) => {
   if (u.pathname === "/__health") return json(res, 200, { ok: true });
   if (u.pathname === "/__calls") return json(res, 200, calls);
   if (u.pathname === "/__reset") { calls.length = 0; return json(res, 200, { ok: true }); }
+  if (u.pathname === "/auth/v1/token") {
+    // login: selalu gagal (tidak ada pengguna di mock); email khusus memicu 429 untuk menguji pesan batas laju
+    let raw = ""; req.on("data", (d) => (raw += d)); return req.on("end", () => {
+      let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
+      calls.push({ fn: "auth_token", args: { email: b.email ?? null, hasPassword: typeof b.password === "string" }, apikey: req.headers["apikey"] ?? null });
+      if (b.email === "ratelimit@uji.test") return json(res, 429, { code: 429, error_code: "over_request_rate_limit", msg: "rate limit" });
+      return json(res, 400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+    });
+  }
   if (u.pathname.startsWith("/auth/v1/")) return json(res, 401, { msg: "tidak ada sesi" });
   let raw = ""; req.on("data", (d) => (raw += d)); req.on("end", () => {
     const m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(u.pathname); if (!m) return json(res, 404, { message: "tidak ada" });

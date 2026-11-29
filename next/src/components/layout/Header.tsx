@@ -10,6 +10,7 @@ export function Header() {
         <Link href="/" className="text-2xl font-extrabold tracking-tight text-deep">nusamora<span className="text-primary">.</span></Link>
         <nav aria-label={t("label")} className="hidden gap-6 text-sm font-medium sm:flex">
           <Link href="/" className="hover:text-deep">{t("home")}</Link>
+          <Link href="/login" className="hover:text-deep" data-testid="nav-login">{t("login")}</Link>
           {/* Template, Harga, Masuk ditambahkan pada Tahap 2-3 bersama halamannya */}
         </nav>
         <div className="flex items-center gap-3">

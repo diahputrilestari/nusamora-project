@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { appEnv, checkSupabaseSeparation } from "@/lib/config/environment";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ export async function GET() {
       supabase = "down";
     }
   }
-  const healthy = supabase !== "down";
-  return NextResponse.json({ status: healthy ? "ok" : "degraded", supabase }, { status: healthy ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  // Pemisahan staging/production: staging yang menunjuk project production dilaporkan (tanpa membocorkan nilai env).
+  const sep = checkSupabaseSeparation({ env: appEnv(), url, productionRef: process.env.SUPABASE_PRODUCTION_REF });
+  const healthy = supabase !== "down" && sep.ok;
+  return NextResponse.json({ status: healthy ? "ok" : "degraded", env: appEnv(), supabase, config: sep.ok ? "ok" : sep.reason }, { status: healthy ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 }

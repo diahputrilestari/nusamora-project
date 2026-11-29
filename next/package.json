@@ -13,7 +13,8 @@
     "check:messages": "node scripts/check-messages.mjs",
     "test:e2e": "playwright test",
     "postbuild": "node scripts/copy-standalone-assets.mjs",
-    "audit:prod": "npm audit --omit=dev --audit-level=high"
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "test:unit": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/unit/*.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.7.0",

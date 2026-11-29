@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // Regresi: karakter aneh di alamat TIDAK boleh membuat server macet (dulu %27 menggantung sampai timeout lalu 500).
-const PATHS = ["/id/x%27y", "/id/a%27b/c", "/id/zz%27--", "/id/ADMIN_x%27--", "/id/ADMIN_x", "/id/a--b", "/id/%22x%22", "/id/%3Cscript%3E", "/id/a%5Cb", "/id/a%60b", "/id/a%7Cb", "/id/a%7Cb/c", "/id/a%7B%7D", "/id/a%5Eb", "/id/a%3Bb", "/id/a%00b", "/id/%C3%A9", "/id/%E0%A4%A"];
+const PATHS = ["/x%27y", "/a%27b/c", "/zz%27--", "/ADMIN_x%27--", "/ADMIN_x", "/a--b", "/%22x%22", "/%3Cscript%3E", "/a%5Cb", "/a%60b", "/a%7Cb", "/a%7Cb/c", "/a%7B%7D", "/a%5Eb", "/a%3Bb", "/a%00b", "/%C3%A9", "/%E0%A4%A"];
 for (const p of PATHS) {
   test(`alamat aneh ${p} -> 400/404 cepat`, async ({ page }) => {
     test.setTimeout(15_000);

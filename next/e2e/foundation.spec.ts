@@ -1,46 +1,62 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("deteksi bahasa dari Accept-Language", () => {
-  test("browser id-ID -> /id", async ({ browser }) => {
-    const c = await browser.newContext({ locale: "id-ID" }); const page = await c.newPage();
-    await page.goto("/"); await expect(page).toHaveURL(/\/id$/); await c.close();
-  });
-  test("browser en-US -> /en", async ({ browser }) => {
-    const c = await browser.newContext({ locale: "en-US" }); const page = await c.newPage();
-    await page.goto("/"); await expect(page).toHaveURL(/\/en$/); await c.close();
-  });
-  test("bahasa tak didukung (fr-FR) -> bahasa default /id", async ({ browser }) => {
-    const c = await browser.newContext({ locale: "fr-FR" }); const page = await c.newPage();
-    await page.goto("/"); await expect(page).toHaveURL(/\/id$/); await c.close();
-  });
-});
-
-test("/ dialihkan ke bahasa default /id", async ({ page }) => {
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/id$/);
+// Bahasa Indonesia tanpa awalan, Inggris di /en. URL adalah sumber kebenaran: tidak ada redirect berdasarkan bahasa browser/cookie.
+test("/ melayani bahasa Indonesia langsung (200, tanpa redirect)", async ({ page }) => {
+  const redirects: string[] = []; page.on("response", (r) => { if (r.status() >= 300 && r.status() < 400) redirects.push(r.url()); });
+  const r = await page.goto("/");
+  expect(r?.status()).toBe(200); expect(redirects).toEqual([]);
+  await expect(page).toHaveURL(/:3000\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Setiap Momen Menjadi Kenangan");
 });
 
-test("pergantian bahasa mengubah teks tanpa pindah halaman dan tersimpan", async ({ page }) => {
+test("/en melayani bahasa Inggris", async ({ page }) => {
+  await page.goto("/en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Every Moment, Made Memorable.");
+});
+
+test("/id dialihkan ke / (satu URL kanonis per halaman)", async ({ page }) => {
   await page.goto("/id");
+  await expect(page).toHaveURL(/:3000\/$/);
+});
+
+for (const lang of ["en-US", "fr-FR"]) {
+  test(`browser ${lang} membuka / tetap mendapat bahasa Indonesia (tanpa deteksi otomatis)`, async ({ browser }) => {
+    const c = await browser.newContext({ locale: lang }); const page = await c.newPage();
+    const r = await page.goto("/"); expect(r?.status()).toBe(200);
+    await expect(page).toHaveURL(/:3000\/$/); await expect(page.locator("html")).toHaveAttribute("lang", "id"); await c.close();
+  });
+}
+
+test("cookie NEXT_LOCALE tidak mengalihkan URL yang dibagikan", async ({ browser }) => {
+  const c = await browser.newContext({ locale: "id-ID" });
+  await c.addCookies([{ name: "NEXT_LOCALE", value: "en", url: "http://localhost:3000" }]);
+  const page = await c.newPage(); await page.goto("/");
+  await expect(page).toHaveURL(/:3000\/$/); await c.close();
+});
+
+test("pergantian bahasa: / -> /en -> / tanpa pindah halaman", async ({ page }) => {
+  await page.goto("/");
   await page.getByTestId("lang-switcher").getByRole("button", { name: "EN" }).click();
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Every Moment, Made Memorable.");
-  await page.goto("/"); // preferensi tersimpan di cookie NEXT_LOCALE
-  await expect(page).toHaveURL(/\/en$/);
+  await page.getByTestId("lang-switcher").getByRole("button", { name: "ID" }).click();
+  await expect(page).toHaveURL(/:3000\/$/);
 });
 
-test("hreflang dan canonical ada di /en", async ({ page }) => {
-  await page.goto("/en");
-  await expect(page.locator('link[rel="alternate"][hreflang="id"]')).toHaveCount(1);
-  await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveCount(1);
-  await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+test("hreflang dan canonical: id tanpa awalan, en berawalan", async ({ page }) => {
+  for (const [path, canonical] of [["/", /\/$/], ["/en", /\/en$/]] as const) {
+    await page.goto(path);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
+    await expect(page.locator('link[rel="alternate"][hreflang="id"]')).toHaveAttribute("href", /:3000\/?$|nusamora|localhost:3000$/);
+    await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute("href", /\/en$/);
+  }
 });
 
-test("bahasa tidak dikenal -> 404 yang ramah", async ({ page }) => {
-  const r = await page.goto("/fr");
-  expect(r?.status()).toBe(404);
+test("locale tidak dikenal -> 404", async ({ page }) => {
+  expect((await page.goto("/fr"))?.status()).toBe(404);
+  expect((await page.goto("/fr/login"))?.status()).toBe(404);
 });
 
 test("health check", async ({ request }) => {
@@ -51,15 +67,13 @@ test("health check", async ({ request }) => {
 
 test("tanpa overflow horizontal di 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto("/en");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  for (const p of ["/", "/en", "/masuk"]) { await page.goto(p); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p).toBe(true); }
 });
 
-test("header keamanan: CSP bernonce (report-only), frame-ancestors, nosniff", async ({ request }) => {
-  const r = await request.get("/id");
+test("header keamanan: CSP bernonce, frame-ancestors, nosniff", async ({ request }) => {
+  const r = await request.get("/");
   const h = r.headers();
   const csp = h["content-security-policy-report-only"] ?? h["content-security-policy"];
-  expect(csp).toBeTruthy();
   expect(csp).toMatch(/nonce-[A-Za-z0-9+/=]+/);
   expect(csp).toContain("frame-ancestors 'self'");
   expect(csp).toContain("object-src 'none'");
@@ -72,23 +86,19 @@ test("endpoint laporan CSP menerima laporan dan tidak error", async ({ request }
   expect(r.status()).toBe(204);
 });
 
-test("nonce CSP benar-benar diteruskan ke HTML: semua <script> bernonce yang sama dengan header", async ({ request }) => {
-  const r = await request.get("/id");
+test("nonce CSP diteruskan ke semua <script> dan berbeda per permintaan", async ({ request }) => {
+  const r = await request.get("/");
   const csp = r.headers()["content-security-policy-report-only"] ?? r.headers()["content-security-policy"] ?? "";
   const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
   expect(nonce).toBeTruthy();
-  const html = await r.text();
-  const tags = html.match(/<script\b[^>]*>/g) ?? [];
+  const tags = (await r.text()).match(/<script\b[^>]*>/g) ?? [];
   expect(tags.length).toBeGreaterThan(0);
-  const without = tags.filter((t) => !t.includes(`nonce="${nonce}"`));
-  expect(without, `script tanpa nonce yang cocok: ${without.slice(0, 3).join(" | ")}`).toEqual([]);
-  // nonce berbeda di setiap permintaan
-  const r2 = await request.get("/id");
-  const n2 = /'nonce-([^']+)'/.exec(r2.headers()["content-security-policy-report-only"] ?? r2.headers()["content-security-policy"] ?? "")?.[1];
-  expect(n2).not.toBe(nonce);
+  expect(tags.filter((t) => !t.includes(`nonce="${nonce}"`))).toEqual([]);
+  const r2 = await request.get("/");
+  expect(/'nonce-([^']+)'/.exec(r2.headers()["content-security-policy-report-only"] ?? r2.headers()["content-security-policy"] ?? "")?.[1]).not.toBe(nonce);
 });
 
-for (const path of ["/id", "/en", "/id/halaman-tidak-ada"]) {
+for (const path of ["/", "/en", "/masuk", "/halaman-tidak-ada", "/a/b/c"]) {
   test(`tanpa pelanggaran CSP di browser: ${path}`, async ({ page }) => {
     const viol: string[] = [];
     await page.exposeFunction("__viol", (v: string) => viol.push(v));
@@ -98,33 +108,3 @@ for (const path of ["/id", "/en", "/id/halaman-tidak-ada"]) {
     expect(viol).toEqual([]);
   });
 }
-
-test.describe("aturan bahasa (keputusan produk)", () => {
-  test("browser en-GB -> /en", async ({ browser }) => {
-    const c = await browser.newContext({ locale: "en-GB" }); const page = await c.newPage();
-    await page.goto("/"); await expect(page).toHaveURL(/\/en$/); await c.close();
-  });
-  test("URL /id dibuka langsung oleh browser en-US dihormati, tanpa redirect", async ({ browser }) => {
-    const c = await browser.newContext({ locale: "en-US" }); const page = await c.newPage();
-    const urls: string[] = []; page.on("response", (r) => { if (r.status() >= 300 && r.status() < 400) urls.push(r.url()); });
-    const r = await page.goto("/id"); expect(r?.status()).toBe(200); expect(urls).toEqual([]);
-    await expect(page).toHaveURL(/\/id$/); await c.close();
-  });
-  test("URL /en dibuka langsung oleh browser id-ID dihormati", async ({ page }) => {
-    await page.goto("/en"); await expect(page).toHaveURL(/\/en$/); await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  });
-  test("preferensi tersimpan (cookie) mengalahkan bahasa browser, dua arah", async ({ browser }) => {
-    for (const [browserLang, pref] of [["id-ID", "en"], ["en-US", "id"]] as const) {
-      const c = await browser.newContext({ locale: browserLang });
-      await c.addCookies([{ name: "NEXT_LOCALE", value: pref, url: "http://localhost:3000" }]);
-      const page = await c.newPage(); await page.goto("/");
-      await expect(page).toHaveURL(new RegExp(`/${pref}$`)); await c.close();
-    }
-  });
-  test("tanpa redirect loop: / berakhir di satu tujuan dengan ≤1 redirect", async ({ browser }) => {
-    const c = await browser.newContext({ locale: "en-US" }); const page = await c.newPage();
-    let n = 0; page.on("response", (r) => { if (r.status() >= 300 && r.status() < 400) n++; });
-    await page.goto("/"); await page.waitForLoadState("networkidle");
-    expect(n).toBeLessThanOrEqual(1); await expect(page).toHaveURL(/\/en$/); await c.close();
-  });
-});

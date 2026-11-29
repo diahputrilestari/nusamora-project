@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     metadataBase: new URL(siteUrl),
     title: { default: t("title"), template: `%s | NusaMora` },
     description: t("description"),
-    alternates: { canonical: `/${locale}`, languages: { id: "/id", en: "/en", "x-default": "/id" } },
+    alternates: { canonical: locale === "id" ? "/" : `/${locale}`, languages: { id: "/", en: "/en", "x-default": "/" } },
     openGraph: { title: t("title"), description: t("description"), locale: locale === "id" ? "id_ID" : "en_US", type: "website", siteName: "NusaMora" },
   };
 }

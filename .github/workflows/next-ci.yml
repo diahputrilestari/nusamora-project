@@ -1,7 +1,7 @@
 name: next-ci
 on:
   push:
-    branches: [migration/nextjs, security/p0, "security/p0-*", "security/batch-*", "feature/next-*"]
+    branches: [migration/nextjs, security/p0, "security/p0-*", "security/batch-*", "rebuild/*", "feature/next-*"]
     paths: ["next/**", ".github/workflows/next-ci.yml"]
   pull_request:
     paths: ["next/**"]
@@ -28,6 +28,8 @@ jobs:
       - name: npm audit (dependensi produksi, high ke atas)
         run: npm run audit:prod
       - run: npm run check:messages
+      - name: Tes unit (node --test, tanpa dependensi tambahan)
+        run: npm run test:unit
       - run: npm run typecheck
       - run: npm run build
       - name: Standalone output (Hostinger)
@@ -39,10 +41,10 @@ jobs:
         run: |
           cd .next/standalone
           env -u NEXT_PUBLIC_SUPABASE_URL -u NEXT_PUBLIC_SUPABASE_ANON_KEY PORT=3100 HOSTNAME=127.0.0.1 node server.js > /tmp/nosb.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/id && break; sleep 1; done
-          echo "halaman /id: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/id)"
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 1; done
+          echo "halaman /: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/)"
           echo "health: $(curl -s http://127.0.0.1:3100/api/health)"
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/id)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/)" = "200"
           kill %1 || true; tail -5 /tmp/nosb.log
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test

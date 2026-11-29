@@ -1,0 +1,97 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const MOCK = "http://127.0.0.1:54399";
+type Call = { fn: string; args: Record<string, unknown> };
+const calls = async (page: Page): Promise<Call[]> => (await page.request.get(`${MOCK}/__calls`)).json();
+test.beforeEach(async ({ page }) => { await page.request.post(`${MOCK}/__reset`); });
+
+test.describe("resolusi rute", () => {
+  test("rute tercadang tidak pernah dianggap slug undangan (tidak ada RPC), walau undangan bernama sama ada", async ({ page }) => {
+    for (const p of ["/paket", "/artikel", "/cari-teman", "/en/paket"]) expect((await page.goto(p))?.status(), p).toBe(404);
+    expect((await page.goto("/masuk"))?.status()).toBe(200);
+    await expect(page.getByTestId("login-form")).toBeVisible();
+    const slugs = (await calls(page)).filter((c) => c.fn === "get_public_invitation").map((c) => c.args.p_slug);
+    expect(slugs).toEqual([]);
+  });
+
+  test("undangan /en/<slug> memakai bahasa Inggris", async ({ page }) => {
+    expect((await page.goto("/en/uji-undangan"))?.status()).toBe(200);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByTestId("undangan-judul")).toHaveText("Dewi & Raka");
+  });
+
+  test("foto sampul dari host asing tidak dimuat (A3)", async ({ page }) => {
+    const ext: string[] = []; page.on("request", (r) => { if (r.url().includes("evil.example")) ext.push(r.url()); });
+    await page.goto("/foto-asing");
+    await expect(page.getByTestId("undangan-judul")).toHaveText("Foto & Asing");
+    await expect(page.locator("article img")).toHaveCount(0);
+    expect(ext).toEqual([]);
+  });
+
+  test("nama internal /login di bahasa Indonesia tidak menjadi halaman kedua", async ({ page }) => {
+    const r = await page.goto("/login");
+    if (r?.status() === 200) await expect(page).toHaveURL(/\/masuk(\?|$)/);
+    else expect(r?.status()).toBe(404);
+  });
+});
+
+test.describe("perlindungan rute (server-side)", () => {
+  test("dashboard tanpa sesi -> halaman masuk dengan next yang benar (id dan en)", async ({ page }) => {
+    await page.goto("/akun");
+    await expect(page).toHaveURL(/\/masuk\?next=%2Fakun$/);
+    await page.goto("/en/dashboard");
+    await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fdashboard$/);
+  });
+
+  test("admin tanpa sesi -> halaman masuk; HTML admin tidak pernah terkirim", async ({ request, page }) => {
+    const r = await request.get("/admin", { maxRedirects: 0 });
+    expect([303, 307, 308]).toContain(r.status());
+    expect(r.headers()["location"]).toMatch(/\/masuk\?next=%2Fadmin$/);
+    expect(await r.text()).not.toContain("admin-home");
+    await page.goto("/admin");
+    await expect(page.getByTestId("login-form")).toBeVisible();
+  });
+
+  test("halaman privat tidak diindeks", async ({ page }) => {
+    await page.goto("/masuk");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  });
+});
+
+test.describe("masuk", () => {
+  test("kredensial salah -> pesan generik, password tidak dikirim ke log/URL", async ({ page }) => {
+    await page.goto("/masuk");
+    await page.getByLabel("Email").fill("orang@uji.test");
+    await page.getByLabel("Kata sandi").fill("salah-sekali");
+    await page.getByRole("button", { name: "Masuk" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Email atau kata sandi tidak cocok.");
+    expect(page.url()).not.toContain("salah-sekali");
+    const t = (await calls(page)).filter((c) => c.fn === "auth_token");
+    expect(t).toHaveLength(1); expect(t[0]!.args).toEqual({ email: "orang@uji.test", hasPassword: true });
+  });
+
+  test("batas laju Auth -> pesan ramah", async ({ page }) => {
+    await page.goto("/en/login");
+    await page.getByLabel("Email").fill("ratelimit@uji.test");
+    await page.getByLabel("Password").fill("apa-saja-123");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Too many attempts. Please try again in a few minutes.");
+  });
+
+  test("input tidak valid ditolak server tanpa memanggil Auth", async ({ page }) => {
+    await page.goto("/masuk");
+    await page.getByLabel("Email").fill("bukan-email");
+    await page.getByLabel("Kata sandi").fill("123");
+    await page.getByRole("button", { name: "Masuk" }).click();
+    await expect(page.getByRole("alert")).toContainText("Isi email yang valid");
+    expect((await calls(page)).filter((c) => c.fn === "auth_token")).toHaveLength(0);
+  });
+
+  for (const bad of ["//evil.com", "https://evil.com/x", "/\\evil.com", "%2F%2Fevil.com"]) {
+    test(`?next=${bad} tidak bisa dipakai open redirect`, async ({ page }) => {
+      await page.goto(`/masuk?next=${encodeURIComponent(bad)}`);
+      const v = await page.locator('input[name="next"]').inputValue();
+      expect(v.startsWith("/") && !v.startsWith("//") && !v.includes("evil")).toBe(true);
+    });
+  }
+});

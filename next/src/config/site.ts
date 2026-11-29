@@ -1,6 +1,8 @@
-export const locales = ["id", "en"] as const;
-export type Locale = (typeof locales)[number];
-export const defaultLocale: Locale = "id";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/routing/routes";
+
+export const locales = LOCALES;
+export type { Locale };
+export const defaultLocale: Locale = DEFAULT_LOCALE;
 
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 

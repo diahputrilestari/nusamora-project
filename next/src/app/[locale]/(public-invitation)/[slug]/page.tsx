@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { GuestPanel } from "@/components/invitation/GuestPanel";
-import { getPublicInvitation, httpsUrl, obj, text } from "@/lib/invitation";
+import { getPublicInvitation, httpsUrl, mediaUrl, obj, text } from "@/features/invitations/public";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
@@ -23,7 +23,8 @@ export default async function InvitationPage({ params }: Props) {
 
   const c = obj(inv.content), names = obj(c.names), ev = obj(c.event), photos = obj(c.photos), feat = obj(c.features);
   const a = text(names.a, 80), b = text(names.b, 80), heading = [a, b].filter(Boolean).join(" & ") || text(inv.title, 120);
-  const cover = httpsUrl(photos.cover), maps = httpsUrl(ev.maps);
+  // A3: foto hanya dari Storage Supabase proyek atau path situs sendiri; tautan peta boleh https mana pun.
+  const cover = mediaUrl(photos.cover, process.env.NEXT_PUBLIC_SUPABASE_URL), maps = httpsUrl(ev.maps);
   const welcome = text(c.welcome, 600), venue = text(ev.venue, 160), address = text(ev.address, 300);
   const when = [text(ev.start, 40), text(ev.end, 40)].filter(Boolean).join(" - ") + (text(ev.start, 40) ? ` ${text(ev.tz, 8)}` : "");
   let dateLabel = "";

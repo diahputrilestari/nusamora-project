@@ -56,5 +56,33 @@
     "linkNotValid": "This guest link is not valid.",
     "tooMany": "Too many attempts. Please try again later.",
     "failed": "Could not send. Check your connection and try again."
+  },
+  "auth": {
+    "title": "Sign in",
+    "subtitle": "Sign in to manage your invitations.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "errors": {
+      "invalid": "Email or password is incorrect.",
+      "rate_limited": "Too many attempts. Please try again in a few minutes.",
+      "unavailable": "The service is unavailable. Please try again later.",
+      "input": "Enter a valid email and a password of at least 6 characters."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "logout": "Sign out",
+    "signedIn": "Signed in as account {id}...",
+    "emptyTitle": "The dashboard is being moved",
+    "emptyText": "Dashboard features are being migrated in stages. Meanwhile, please use the current dashboard."
+  },
+  "admin": {
+    "title": "Admin",
+    "role": "Role",
+    "mfaTitle": "Two-step verification required",
+    "mfaText": "Complete two-step verification (MFA) on the admin security page, then reload this page.",
+    "emptyTitle": "The admin panel is being moved",
+    "emptyText": "Admin modules are migrated in Phase 5."
   }
 }

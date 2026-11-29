@@ -56,5 +56,33 @@
     "linkNotValid": "Tautan tamu tidak berlaku.",
     "tooMany": "Terlalu banyak percobaan. Coba lagi nanti.",
     "failed": "Gagal mengirim. Periksa koneksi lalu coba lagi."
+  },
+  "auth": {
+    "title": "Masuk",
+    "subtitle": "Masuk untuk mengelola undangan Anda.",
+    "email": "Email",
+    "password": "Kata sandi",
+    "submit": "Masuk",
+    "errors": {
+      "invalid": "Email atau kata sandi tidak cocok.",
+      "rate_limited": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
+      "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti.",
+      "input": "Isi email yang valid dan kata sandi minimal 6 karakter."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "logout": "Keluar",
+    "signedIn": "Masuk sebagai akun {id}...",
+    "emptyTitle": "Dashboard sedang dipindahkan",
+    "emptyText": "Fitur dashboard dipindahkan bertahap. Sementara itu, gunakan dashboard yang biasa."
+  },
+  "admin": {
+    "title": "Admin",
+    "role": "Peran",
+    "mfaTitle": "Verifikasi dua langkah diperlukan",
+    "mfaText": "Selesaikan verifikasi dua langkah (MFA) di halaman keamanan admin, lalu muat ulang halaman ini.",
+    "emptyTitle": "Panel admin sedang dipindahkan",
+    "emptyText": "Modul admin dipindahkan bertahap pada Fase 5."
   }
 }
