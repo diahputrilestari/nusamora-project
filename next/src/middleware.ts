@@ -3,25 +3,35 @@ import { NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
 import { updateSession } from "./lib/supabase/middleware";
 import { buildCsp, cspHeaderName, makeNonce } from "./lib/security/csp";
+import { OK_PATH } from "./lib/routing/routes";
 
 const intl = createMiddleware(routing);
 
-// Karakter khusus di alamat (%27, |, ^, dst.) membuat Next 15 + next-intl macet pada proxy internal ("socket hang up" sampai timeout),
-// termasuk rute lama /[locale]/[...rest]. Alamat sah NusaMora hanya memakai huruf, angka dan -._~/ (daftar putih), sisanya ditolak lebih awal dengan 404 seragam.
-const OK_PATH = /^[A-Za-z0-9\-._~/]*$/;
+/**
+ * Menambahkan header PERMINTAAN (dibaca Server Components dan Next untuk nonce CSP) pada respons middleware apa pun
+ * (next / rewrite / redirect), dengan mekanisme yang sama seperti NextResponse.next({ request: { headers } }).
+ * Objek NextRequest asli TIDAK dibuat ulang: membuat NextRequest baru mengubah origin nextUrl (mis. 127.0.0.1 ->
+ * localhost) sehingga rewrite locale "as-needed" dianggap rewrite eksternal dan memantul menjadi redirect.
+ */
+function setRequestHeaders(response: NextResponse, request: NextRequest, extra: Record<string, string>) {
+  const names = new Set((response.headers.get("x-middleware-override-headers") ?? "").split(",").filter(Boolean));
+  const already = new Set(names);
+  request.headers.forEach((v, k) => {
+    if (!already.has(k)) { response.headers.set(`x-middleware-request-${k}`, v); names.add(k); }
+  });
+  for (const [k, v] of Object.entries(extra)) { response.headers.set(`x-middleware-request-${k.toLowerCase()}`, v); names.add(k.toLowerCase()); }
+  response.headers.set("x-middleware-override-headers", [...names].join(","));
+}
 
 export default async function middleware(request: NextRequest) {
+  // Karakter khusus di alamat (%27, |, ^, dst.) membuat Next 15 + next-intl macet pada proxy internal; ditolak lebih awal.
   if (!OK_PATH.test(request.nextUrl.pathname)) return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
-  // CSP bernonce: nonce dikirim ke Next lewat header permintaan (x-nonce + CSP) agar skrip inline Next ikut bernonce.
   const nonce = makeNonce(), csp = buildCsp(nonce);
-  const headers = new Headers(request.headers);
-  headers.set("x-nonce", nonce);
-  headers.set(cspHeaderName(), csp);
-  const req = new NextRequest(request, { headers });
-  const response = intl(req);
+  const response = intl(request);
+  setRequestHeaders(response, request, { "x-nonce": nonce, [cspHeaderName()]: csp });
   response.headers.set(cspHeaderName(), csp);
   // Menyegarkan cookie sesi Supabase pada respons yang sama (tidak memblokir bila Supabase belum dikonfigurasi).
-  return updateSession(req, response);
+  return updateSession(request, response);
 }
 
 export const config = {
