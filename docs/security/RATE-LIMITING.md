@@ -45,3 +45,7 @@ Rekomendasi pengaturan Auth (nilai awal, sesuaikan): email dikirim ≤ 4/jam (pa
 ## Catatan hosted (2026-11-07, plan Free)
 - Password Verification Attempt hook **tidak tersedia** (butuh Team/Enterprise): lockout per akun tidak aktif. Kontrol yang berlaku: batas per-IP Supabase (sign-in 30/5 mnt teramati memblok), CAPTCHA (belum diuji hosted), MFA admin, password kuat.
 - SMTP bawaan membatasi email 2/jam → pendaftaran/reset dapat 429. Pasang SMTP kustom sebelum go-live.
+
+
+## Kesiapan production (2026-11-30)
+Lihat `AUTH-PRODUCTION-READINESS.md`: perbandingan Team vs Pro + kontrol pengganti, temuan IP server pada login Next (Server Action), konfigurasi Turnstile production, dan prosedur uji production tanpa mengubah data pelanggan.
