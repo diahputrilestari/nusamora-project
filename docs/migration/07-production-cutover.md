@@ -7,7 +7,7 @@ Disusun 30 Nov 2026 dari isi repository (kode, workflow, SQL), bukan dari asumsi
 | Item | Hasil |
 |---|---|
 | Branch deploy | `rebuild/app` (GitHub `diahputrilestari/nusamora-project`) |
-| Commit kandidat | lihat bagian 9 (commit terakhir yang `next-ci` hijau). Remote = lokal, working tree bersih. |
+| Commit kandidat | **`a985dd27`** — `next-ci` hijau (unit 58/58, e2e 101/101, pindai rahasia bersih: 48 JS klien + config.js), `security-batch-a` hijau. Commit setelahnya hanya dokumentasi. Remote = lokal, working tree bersih. |
 | Perubahan dari 4ab40b3e | (1) **Merge `landing-page`**: 4 commit production terbaru (venue Live *Demon Hunter* & *Halloween*, 29–30 Nov) belum ada di `rebuild/app`; tanpa merge, cutover akan menghilangkan venue itu. (2) Callback Auth memakai Location relatif (lihat Keamanan B1). (3) Slug `editor-3d`, `legacy-admin`, `legacy-editor` dicadangkan. (4) CI memindai bundle klien terhadap rahasia. |
 | Batch 3 selector | Diperbaiki (`e2e/account-guests.spec.ts`); lulus sejak `f7866f69`. |
 | Lockfile | `next/package-lock.json` ada; CI `npm ci` + `check-safe-versions` + `npm audit --omit=dev` lulus. |
