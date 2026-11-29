@@ -384,8 +384,11 @@ grant execute on function public.prepare_renewal(uuid, uuid, text) to service_ro
 
 ----------------------------------------------------------------------------- 7. Pengingat pembayaran tertunda (tanpa scheduler)
 insert into public.notif_settings (key, value) values
-  ('pending_reminder_enabled', 'false'::jsonb), ('pending_reminder_after_minutes', '60'::jsonb), ('support_email', '""'::jsonb)
+  ('pending_reminder_enabled', 'false'::jsonb), ('pending_reminder_after_minutes', '60'::jsonb)
 on conflict (key) do nothing;
+-- alamat support resmi (dikonfirmasi pemilik 2026-11-29); hanya mengisi bila masih kosong, nilai yang sudah diubah admin tidak ditimpa
+insert into public.notif_settings (key, value) values ('support_email', '"support@nusamora.com"'::jsonb)
+on conflict (key) do update set value = excluded.value, updated_at = now() where public.notif_settings.value = '""'::jsonb;
 
 insert into public.notif_templates (key, channel, name, subject, body) values
  ('payment_pending_reminder', 'email', 'Pengingat pembayaran (email)', 'Pembayaran {{order_id}} belum selesai',

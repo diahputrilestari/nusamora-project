@@ -15,6 +15,11 @@ create or replace function pg_temp.clean() returns void language plpgsql as $$ b
   update public.notif_settings set value = 'false' where key = 'pending_reminder_enabled';
   update public.notif_settings set value = '60' where key = 'pending_reminder_after_minutes';
 end $$;
+-- alamat support resmi terisi dari migration (sebelum data uji mengosongkannya)
+do $$ begin
+  if (select value #>> '{}' from public.notif_settings where key = 'support_email') <> 'support@nusamora.com' then raise exception 'support_email bawaan salah'; end if;
+  raise notice 'OK support_email bawaan: support@nusamora.com';
+end $$;
 select pg_temp.clean();
 create or replace function pg_temp.as_user(u uuid) returns void language plpgsql as $$ begin reset role; perform set_config('request.jwt.claim.sub', u::text, false); perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, false); set role authenticated; end $$;
 grant execute on function pg_temp.as_user(uuid) to public;
@@ -307,3 +312,4 @@ do $$ declare c uuid := current_setting('as.c')::uuid; a uuid := current_setting
 end $$;
 
 select pg_temp.clean();
+update public.notif_settings set value = '"support@nusamora.com"' where key = 'support_email';
