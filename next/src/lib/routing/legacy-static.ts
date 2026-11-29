@@ -15,11 +15,11 @@ export function legacyStatic(pathname: string): LegacyAction {
   if (!/^\/(assets|assets-signature|live)(\/|$)/.test(pathname)) return null;
   if (/^\/assets-signature\/invite(\/|\/index)?$/.test(pathname)) return { type: "rewrite", to: "/assets-signature/invite/index.html" };
   const t = /^\/assets-signature\/invite\/([a-z0-9-]+)(\/?)$/.exec(pathname);
-  if (t && THEMES_3D.has(t[1])) return t[2] ? { type: "rewrite", to: `/assets-signature/invite/${t[1]}/index.html` } : { type: "redirect", to: `/assets-signature/invite/${t[1]}/` };
+  if (t?.[1] && THEMES_3D.has(t[1])) return t[2] ? { type: "rewrite", to: `/assets-signature/invite/${t[1]}/index.html` } : { type: "redirect", to: `/assets-signature/invite/${t[1]}/` };
   if (pathname === "/live") return { type: "redirect", to: "/live/" };
   if (pathname === "/live/") return { type: "rewrite", to: "/live/index.html" };
   const l = /^\/live\/([a-z0-9-]+)$/.exec(pathname);
-  if (l && LIVE_PAGES.has(l[1])) return { type: "rewrite", to: `/live/${l[1]}.html` };
+  if (l?.[1] && LIVE_PAGES.has(l[1])) return { type: "rewrite", to: `/live/${l[1]}.html` };
   // Sisa path tanpa ekstensi di bawah folder aset: tidak ada halaman di sana.
   return { type: "notfound" };
 }
