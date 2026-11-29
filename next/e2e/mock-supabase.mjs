@@ -46,7 +46,7 @@ http.createServer((req, res) => {
     // login: selalu gagal (tidak ada pengguna di mock); email khusus memicu 429 untuk menguji pesan batas laju
     let raw = ""; req.on("data", (d) => (raw += d)); return req.on("end", () => {
       let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
-      calls.push({ fn: "auth_token", args: { email: b.email ?? null, hasPassword: typeof b.password === "string" }, apikey: req.headers["apikey"] ?? null });
+      calls.push({ fn: "auth_token", args: { email: b.email ?? null, hasPassword: typeof b.password === "string" }, apikey: req.headers["apikey"] ?? null, origin: req.headers["origin"] ?? null, captcha: b.gotrue_meta_security?.captcha_token ?? null });
       if (u.searchParams.get("grant_type") === "refresh_token") return b.refresh_token === "refresh-uji" ? json(res, 200, session()) : json(res, 400, { error_code: "refresh_token_not_found", msg: "invalid" });
       if (b.email === USER.email && b.password === "rahasia-panjang-1") return json(res, 200, session());
       if (b.email === "ratelimit@uji.test") return json(res, 429, { code: 429, error_code: "over_request_rate_limit", msg: "rate limit" });
@@ -56,8 +56,24 @@ http.createServer((req, res) => {
   if (u.pathname === "/auth/v1/signup") {
     let raw = ""; req.on("data", (d) => (raw += d)); return req.on("end", () => {
       let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
-      calls.push({ fn: "auth_signup", args: { email: b.email ?? null, data: b.data ?? null, hasPassword: typeof b.password === "string" }, apikey: req.headers["apikey"] ?? null });
+      calls.push({ fn: "auth_signup", args: { email: b.email ?? null, data: b.data ?? null, hasPassword: typeof b.password === "string" }, apikey: req.headers["apikey"] ?? null, origin: req.headers["origin"] ?? null, redirect: u.searchParams.get("redirect_to") });
       return json(res, 200, { id: "u-baru", email: b.email, identities: [] });
+    });
+  }
+  if (u.pathname === "/auth/v1/recover") {
+    let raw = ""; req.on("data", (d) => (raw += d)); return req.on("end", () => {
+      let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
+      calls.push({ fn: "auth_recover", args: { email: b.email ?? null }, origin: req.headers["origin"] ?? null, redirect: u.searchParams.get("redirect_to") });
+      return json(res, 200, {});
+    });
+  }
+  if (u.pathname === "/auth/v1/user" && req.method === "PUT") {
+    let raw = ""; req.on("data", (d) => (raw += d)); return req.on("end", () => {
+      let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
+      calls.push({ fn: "auth_update_user", args: { passwordLength: typeof b.password === "string" ? b.password.length : null }, auth: authed(req), origin: req.headers["origin"] ?? null });
+      if (!authed(req)) return json(res, 401, { code: 401, error_code: "no_authorization", msg: "no session" });
+      if (b.password === "rahasia-panjang-1") return json(res, 422, { code: 422, error_code: "same_password", msg: "New password should be different from the old password." });
+      return json(res, 200, USER);
     });
   }
   if (u.pathname === "/auth/v1/user" && authed(req)) return json(res, 200, USER);

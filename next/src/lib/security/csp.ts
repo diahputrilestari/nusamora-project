@@ -18,17 +18,18 @@ export function makeNonce(): string {
 export function buildCsp(nonce: string): string {
   const supabase = "https://*.supabase.co wss://*.supabase.co";
   const midtrans = "https://app.midtrans.com https://app.sandbox.midtrans.com";
+  const turnstile = "https://challenges.cloudflare.com"; // widget CAPTCHA Auth (skrip, iframe, panggilan)
   const d: Record<string, string> = {
     "default-src": "'self'",
     // nonce + strict-dynamic: skrip Next yang bernonce boleh memuat skrip turunannya; tanpa 'unsafe-inline' untuk skrip.
-    "script-src": `'self' 'nonce-${nonce}' 'strict-dynamic' ${midtrans}${isDev ? " 'unsafe-eval'" : ""}`,
+    "script-src": `'self' 'nonce-${nonce}' 'strict-dynamic' ${midtrans} ${turnstile}${isDev ? " 'unsafe-eval'" : ""}`,
     // Next/Tailwind menyisipkan style inline; style-src dibiarkan 'unsafe-inline' (risiko rendah dibanding skrip).
     "style-src": "'self' 'unsafe-inline'",
     "font-src": "'self' data:", // next/font menyajikan font dari origin sendiri
     "img-src": "'self' data: blob: https:",
     "media-src": "'self' data: blob: https:",
-    "connect-src": `'self' ${supabase} https://api.midtrans.com https://api.sandbox.midtrans.com`,
-    "frame-src": midtrans,
+    "connect-src": `'self' ${supabase} https://api.midtrans.com https://api.sandbox.midtrans.com ${turnstile}`,
+    "frame-src": `${midtrans} ${turnstile}`,
     "frame-ancestors": "'self'",
     "base-uri": "'self'",
     "form-action": "'self'",

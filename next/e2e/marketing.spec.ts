@@ -84,7 +84,7 @@ test.describe("registrasi", () => {
     const f = page.getByTestId("register-form");
     await f.getByLabel("Full name").fill("Test"); await f.getByLabel("Email").fill("a@b.co"); await f.getByLabel("Password").fill("short");
     await f.getByLabel(/Terms/).check(); await f.getByRole("button", { name: "Sign up" }).click();
-    await expect(f.getByRole("alert")).toContainText("at least 8");
+    await expect(f.getByRole("alert")).toContainText("at least 10");
     const calls = await (await page.request.get("http://127.0.0.1:54399/__calls")).json();
     expect(calls.filter((c: { fn: string }) => c.fn === "auth_signup")).toHaveLength(0);
   });

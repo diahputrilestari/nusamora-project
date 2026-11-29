@@ -68,8 +68,13 @@
       "invalid": "Email atau kata sandi tidak cocok.",
       "rate_limited": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
       "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti.",
-      "input": "Isi email yang valid dan kata sandi minimal 6 karakter."
-    }
+      "input": "Isi email yang valid dan kata sandi Anda.",
+      "captcha": "Verifikasi keamanan belum selesai. Tunggu sebentar lalu coba lagi.",
+      "weak_password": "Kata sandi terlalu lemah.",
+      "same_password": "Kata sandi baru harus berbeda."
+    },
+    "forgot": "Lupa kata sandi?",
+    "callbackError": "Tautan sudah tidak berlaku atau sudah dipakai. Silakan coba lagi."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -138,17 +143,23 @@
     "name": "Nama lengkap",
     "email": "Email",
     "password": "Kata sandi",
-    "passwordHint": "Minimal 8 karakter.",
+    "passwordHint": "Minimal {min} karakter.",
     "whatsapp": "Nomor WhatsApp (opsional)",
     "terms": "Saya menyetujui Syarat & Ketentuan dan Kebijakan Privasi.",
     "submit": "Daftar",
     "haveAccount": "Sudah punya akun? Masuk",
     "sent": "Periksa email Anda untuk mengonfirmasi pendaftaran. Bila email sudah terdaftar, silakan masuk atau gunakan lupa kata sandi.",
     "errors": {
-      "input": "Periksa kembali nama, email, dan kata sandi (minimal 8 karakter).",
+      "input": "Periksa kembali nama dan email Anda.",
       "terms": "Anda perlu menyetujui syarat dan kebijakan privasi.",
       "rate_limited": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
-      "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti."
+      "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti.",
+      "password": "Kata sandi minimal {min} karakter.",
+      "whatsapp": "Nomor WhatsApp tidak valid.",
+      "captcha": "Verifikasi keamanan belum selesai. Tunggu sebentar lalu coba lagi.",
+      "weak_password": "Kata sandi terlalu lemah. Gunakan kombinasi yang lebih panjang.",
+      "invalid": "Pendaftaran gagal. Coba lagi.",
+      "same_password": "Kata sandi baru harus berbeda."
     }
   },
   "dashboardData": {
@@ -450,5 +461,42 @@
     "open": "Buka undangan",
     "toDashboard": "Ke dashboard",
     "toEditor": "Ke editor"
+  },
+  "forgot": {
+    "title": "Lupa kata sandi",
+    "lead": "Masukkan email akun Anda. Kami kirim tautan untuk membuat kata sandi baru.",
+    "email": "Email",
+    "submit": "Kirim tautan",
+    "back": "Kembali ke halaman masuk",
+    "sent": "Jika email tersebut terdaftar, tautan untuk mengatur ulang kata sandi sudah dikirim. Periksa kotak masuk dan folder spam.",
+    "errors": {
+      "input": "Isi email yang valid.",
+      "rate_limited": "Terlalu banyak permintaan. Coba lagi beberapa menit lagi.",
+      "captcha": "Verifikasi keamanan belum selesai. Tunggu sebentar lalu coba lagi.",
+      "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti.",
+      "invalid": "Permintaan gagal. Coba lagi.",
+      "weak_password": "-",
+      "same_password": "-"
+    }
+  },
+  "resetPassword": {
+    "title": "Atur kata sandi baru",
+    "lead": "Buat kata sandi baru untuk akun Anda.",
+    "password": "Kata sandi baru",
+    "confirm": "Ulangi kata sandi baru",
+    "hint": "Minimal {min} karakter.",
+    "submit": "Simpan kata sandi",
+    "done": "Kata sandi berhasil diperbarui.",
+    "toDashboard": "Ke dashboard",
+    "errors": {
+      "password": "Kata sandi minimal {min} karakter.",
+      "mismatch": "Kedua kata sandi tidak sama.",
+      "weak_password": "Kata sandi terlalu lemah.",
+      "same_password": "Kata sandi baru harus berbeda dari yang lama.",
+      "rate_limited": "Terlalu banyak percobaan. Coba lagi nanti.",
+      "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti.",
+      "captcha": "Verifikasi keamanan gagal.",
+      "failed": "Kata sandi gagal disimpan. Minta tautan baru lalu coba lagi."
+    }
   }
 }

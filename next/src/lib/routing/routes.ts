@@ -21,6 +21,8 @@ export const PATHNAMES = {
   "/register": "/register",
   "/dashboard": "/dashboard",
   "/admin": "/admin",
+  "/forgot-password": { id: "/lupa-password", en: "/forgot-password" },
+  "/reset-password": { id: "/atur-password", en: "/reset-password" },
   "/create": { id: "/buat", en: "/create" },
   "/editor": "/editor",
   "/payment": { id: "/pembayaran", en: "/payment" },

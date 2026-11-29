@@ -68,8 +68,13 @@
       "invalid": "Email or password is incorrect.",
       "rate_limited": "Too many attempts. Please try again in a few minutes.",
       "unavailable": "The service is unavailable. Please try again later.",
-      "input": "Enter a valid email and a password of at least 6 characters."
-    }
+      "input": "Enter a valid email and your password.",
+      "captcha": "Security check not finished yet. Wait a moment and try again.",
+      "weak_password": "The password is too weak.",
+      "same_password": "The new password must be different."
+    },
+    "forgot": "Forgot your password?",
+    "callbackError": "The link is no longer valid or has been used. Please try again."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -138,17 +143,23 @@
     "name": "Full name",
     "email": "Email",
     "password": "Password",
-    "passwordHint": "At least 8 characters.",
+    "passwordHint": "At least {min} characters.",
     "whatsapp": "WhatsApp number (optional)",
     "terms": "I agree to the Terms & Conditions and Privacy Policy.",
     "submit": "Sign up",
     "haveAccount": "Already have an account? Sign in",
     "sent": "Check your email to confirm your sign-up. If the email is already registered, please sign in or reset your password.",
     "errors": {
-      "input": "Please check your name, email, and password (at least 8 characters).",
+      "input": "Please check your name and email.",
       "terms": "You need to accept the terms and privacy policy.",
       "rate_limited": "Too many attempts. Please try again in a few minutes.",
-      "unavailable": "The service is unavailable. Please try again later."
+      "unavailable": "The service is unavailable. Please try again later.",
+      "password": "Password must be at least {min} characters.",
+      "whatsapp": "Invalid WhatsApp number.",
+      "captcha": "Security check not finished yet. Wait a moment and try again.",
+      "weak_password": "The password is too weak. Use a longer combination.",
+      "invalid": "Sign-up failed. Please try again.",
+      "same_password": "The new password must be different."
     }
   },
   "dashboardData": {
@@ -450,5 +461,42 @@
     "open": "Open invitation",
     "toDashboard": "Go to dashboard",
     "toEditor": "Go to editor"
+  },
+  "forgot": {
+    "title": "Forgot password",
+    "lead": "Enter your account email. We will send a link to create a new password.",
+    "email": "Email",
+    "submit": "Send link",
+    "back": "Back to sign in",
+    "sent": "If that email is registered, a password reset link has been sent. Check your inbox and spam folder.",
+    "errors": {
+      "input": "Enter a valid email.",
+      "rate_limited": "Too many requests. Try again in a few minutes.",
+      "captcha": "Security check not finished yet. Wait a moment and try again.",
+      "unavailable": "The service is unavailable. Try again later.",
+      "invalid": "Request failed. Please try again.",
+      "weak_password": "-",
+      "same_password": "-"
+    }
+  },
+  "resetPassword": {
+    "title": "Set a new password",
+    "lead": "Create a new password for your account.",
+    "password": "New password",
+    "confirm": "Repeat new password",
+    "hint": "At least {min} characters.",
+    "submit": "Save password",
+    "done": "Your password has been updated.",
+    "toDashboard": "Go to dashboard",
+    "errors": {
+      "password": "Password must be at least {min} characters.",
+      "mismatch": "The passwords do not match.",
+      "weak_password": "The password is too weak.",
+      "same_password": "The new password must be different from the old one.",
+      "rate_limited": "Too many attempts. Try again later.",
+      "unavailable": "The service is unavailable. Try again later.",
+      "captcha": "Security check failed.",
+      "failed": "Could not save the password. Request a new link and try again."
+    }
   }
 }
