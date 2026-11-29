@@ -48,11 +48,9 @@ function alignHost(response: NextResponse, request: NextRequest) {
   }
 }
 
-/** Redirect 308 ber-Location relatif (konstruktor NextResponse menolak Location relatif, jadi diganti setelahnya). */
+/** Redirect 308 ke path di host permintaan (middleware Next menolak Location relatif). */
 function relRedirect(request: NextRequest, to: string) {
-  const r = NextResponse.redirect(new URL(to, request.nextUrl), 308);
-  r.headers.set("location", to);
-  return r;
+  return NextResponse.redirect(new URL(to, request.nextUrl), 308);
 }
 
 export default async function middleware(request: NextRequest) {

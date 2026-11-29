@@ -104,7 +104,7 @@
   function resolve() {
     var q = new URLSearchParams(location.search);
     var demo = q.get("demo"), prev = q.get("preview");
-    var seg = location.pathname.replace(/^\/+|\/+$/g, "").replace(/\.html$/, "");
+    var seg = location.pathname.replace(/^\/+|\/+$/g, "").replace(/\.html$/, "").replace(/^(en|id)\//, ""); /* /en/<slug> (Next) */
     if (demo) return Promise.resolve(demoData(q.get("theme")));
     if (prev && /^[0-9a-f-]{36}$/i.test(prev)) return loadPreview(prev);
     var slug = q.get("slug") || (seg && !RESERVED.test(seg) && /^[a-z0-9]+(-[a-z0-9]+)*$/i.test(seg) ? seg : "");

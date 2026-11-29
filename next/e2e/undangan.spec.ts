@@ -136,7 +136,7 @@ test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
   test("folder build 3D: tanpa garis miring dialihkan, dengan garis miring dilayani + CSP halaman vanilla", async ({ page }) => {
     const r = await page.request.get("/assets-signature/invite/keraton-jawa", { maxRedirects: 0 });
     expect(r.status()).toBe(308);
-    expect(r.headers()["location"]).toBe("/assets-signature/invite/keraton-jawa/");
+    expect(new URL(r.headers()["location"]!, "http://localhost:3000").pathname).toBe("/assets-signature/invite/keraton-jawa/");
     const ok = await page.request.get("/assets-signature/invite/keraton-jawa/?demo=1");
     expect(ok.status()).toBe(200);
     expect(await ok.text()).toContain('type="importmap"');
@@ -154,9 +154,11 @@ test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
     expect((await page.request.get("/assets/invite/themes/README.md")).status()).toBe(404);
   });
 
-  test("garis miring akhir halaman aplikasi dibuang (308, Location relatif)", async ({ page }) => {
+  test("garis miring akhir halaman aplikasi dibuang (308 ke host yang sama)", async ({ page }) => {
     const r = await page.request.get("/paket/?a=1", { maxRedirects: 0 });
     expect(r.status()).toBe(308);
-    expect(r.headers()["location"]).toBe("/paket?a=1");
+    const u = new URL(r.headers()["location"]!, "http://localhost:3000");
+    expect(u.host).toBe("localhost:3000");
+    expect(u.pathname + u.search).toBe("/paket?a=1");
   });
 });
