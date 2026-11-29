@@ -89,3 +89,7 @@ test.describe("registrasi", () => {
     expect(calls.filter((c: { fn: string }) => c.fn === "auth_signup")).toHaveLength(0);
   });
 });
+
+test("artikel yang tidak ada mengembalikan status 404 sungguhan (bukan soft-404)", async ({ request }) => {
+  expect((await request.get("/en/article/does-not-exist")).status()).toBe(404);
+});
