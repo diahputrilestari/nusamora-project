@@ -34,7 +34,9 @@ Status per 29 Nov 2026. Bukti: CI `next-ci` (unit + build + e2e Playwright) dan 
 | Pelanggan | Buat undangan: cek link lokal + `slug_available`, kategori, tema, `create_invitation`, saran saat link dipakai | `e2e/create.spec.ts`, `tests/unit/slug.test.ts` |
 | Pelanggan | Editor: simpan otomatis `save_invitation` (debounce, retry manual), bagian umum semua paket, desain + teks Essential 2D, foto sampul/galeri ke Storage (WebP 1600 px, path `<uid>/<undangan>/…`, hapus foto), kelengkapan, kunci saat menunggu pembayaran, Signature/Luxe mempertahankan pengaturan 3D tersimpan | `e2e/editor.spec.ts`, `tests/unit/content.test.ts` |
 | Pembayaran | Checkout lewat Edge Function `midtrans-checkout` (simpan dulu, lalu redirect HANYA ke `app(.sandbox).midtrans.com`), halaman status (dari DB, bukan parameter URL), cek status (`midtrans-sync`), batalkan | `e2e/editor.spec.ts`, `tests/unit/content.test.ts` |
-| Undangan publik | `/<slug>` (fondasi): RSVP/ucapan lewat `guest-submit`, foto dibatasi A3 | `e2e/undangan.spec.ts` |
+| Undangan publik | `/<slug>` dan `/en/<slug>` dirender **mesin undangan 2D vanilla** (88 tema, `assets/invite/core`) sebagai dokumen HTML dari route handler: skrip bernonce tanpa `unsafe-inline`, HTTP 404 sungguhan, `og:title`/`og:image` aman (A3); RSVP/ucapan lewat Edge Function `guest-submit`; paket Signature diarahkan ke 14 build 3D, Luxe `?t=` ke venue live | `e2e/undangan.spec.ts`, `e2e/routing-auth.spec.ts` |
+| Pratinjau draft | `/preview?id=` (login + kepemilikan di server), bingkai `/assets/invite/frame.html`; draft dibaca di browser dengan sesi pemilik (RLS) lewat jembatan sesi cookie, Signature membuka build 3D tema; tautan Pratinjau di editor; ukuran ponsel/desktop | `e2e/undangan.spec.ts` |
+| Aset vanilla | `prebuild` (`scripts/sync-legacy-assets.mjs`) menyalin `assets/`, `assets-signature/`, `live/` ke `public/` (±505 MB); `public/assets/config.js` **dibuat dari env build** (bukan URL production tertanam) + jembatan sesi `@supabase/ssr` → mesin vanilla; folder build 3D/live dirutekan middleware (garis miring wajib), CSP khusus halaman vanilla | `tests/unit/legacy-static.test.ts`, `e2e/undangan.spec.ts` |
 
 ## 3. Belum dimigrasikan (dan alasannya)
 
@@ -44,7 +46,6 @@ Tetap berjalan di situs vanilla (`landing-page`) sampai dimigrasikan; **situs va
 |---|---|
 | Admin (overview, pengguna, undangan, template, paket/harga, diskon, pembayaran, transaksi, media, analitik, pengaturan, audit log, notifikasi, peran, afiliasi, live) | ±600 KB JS vanilla (`assets/admin*.js`) dengan banyak RPC; perlu dimigrasikan modul per modul dengan uji izin + MFA tiap modul. Halaman `/admin` Next saat ini hanya penjaga akses. |
 | Editor bagian khusus Signature (scene, kamera, animasi, sinematik, love story, avatar mempelai) dan Luxe (venue, area, avatar, live) | Bergantung pada kemampuan template 3D dan opsi avatar; editor React menyimpan nilai lama tanpa mengubahnya. |
-| Preview draft (`/preview`) dan render Essential 2D + 14 Signature 3D di Next | Mesin 3D vanilla (`/assets/vendor`, generated build) dipertahankan; adaptor React (lazy load, DRACO, cleanup, reduced motion, fallback WebGL) belum dibuat. Aturan: jangan mengedit file generated tanpa sumber build. |
 | Manajemen tamu (link pribadi, RSVP, ucapan), pengaturan akun, lupa/atur kata sandi, invoice PDF, konten bantuan/tutorial/portofolio, Cari Teman | Belum dikerjakan pada sesi ini. |
 
 ## 4. Database

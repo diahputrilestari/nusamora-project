@@ -37,7 +37,7 @@ Pembagian tanggung jawab sesuai arahan: Hostinger = hosting, SSR, routing, situs
 |---|---|
 | Sumber | GitHub, repo `diahputrilestari/nusamora-project` |
 | Branch | `migration/nextjs` (staging), kelak `main` untuk produksi |
-| Root directory | `next` |
+| Root directory | `next` — **repo harus di-clone utuh**: `prebuild` menyalin `../assets`, `../assets-signature`, `../live` ke `public/` dan build GAGAL bila folder itu tidak ada (sengaja, agar tidak tayang tanpa undangan). Ruang disk: ±0,6 GB build standalone + ±0,5 GB aset. |
 | Framework | Next.js (terdeteksi dari `package.json`) |
 | Node.js | 22.x |
 | Package manager | npm |
