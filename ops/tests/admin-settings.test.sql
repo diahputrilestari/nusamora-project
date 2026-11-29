@@ -8,7 +8,8 @@ create or replace function pg_temp.clean() returns void language plpgsql as $$ b
   delete from public.payments where order_id like 'NMST%'; delete from public.invitations where slug like 'st-%';
   delete from public.notif_outbox where user_id in (select id from auth.users where email like 'st.%@uji.nusamora.test');
   delete from auth.users where email like 'st.%@uji.nusamora.test';
-  delete from public.app_settings; insert into public.app_settings select * from _bk_settings;
+  -- payment_live_since tidak disentuh uji ini dan dilindungi pemicu (payment-go-live.sql): jangan dihapus/ditulis ulang saat pemulihan
+  delete from public.app_settings where key <> 'payment_live_since'; insert into public.app_settings select * from _bk_settings where key <> 'payment_live_since';
   update public.notif_rules set enabled = false;
 end $$;
 select pg_temp.clean();

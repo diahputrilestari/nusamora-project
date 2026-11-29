@@ -92,6 +92,23 @@ do $$ begin
   exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: H1 validasi kunci lain hilang'; end if; end;
 end $$;
 select pg_temp.ok('H1 validasi kunci lain tetap berlaku', true);
+-- ekspor/impor konfigurasi: payment_live_since bukan konfigurasi portabel
+do $$ declare j jsonb; r jsonb; before jsonb; begin
+  select value into before from public.app_settings where key = 'payment_live_since';
+  -- super admin + aal2 (pemicu mengizinkannya menulis kunci ini): impor tetap bukan jalur go-live
+  perform pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal2');
+  j := public.admin_config_export();
+  if j -> 'app_settings' ? 'payment_live_since' then raise exception 'GAGAL: I1 ekspor memuat payment_live_since'; end if;
+  r := public.admin_config_import(j, true);
+  if not (r ->> 'applied')::boolean then raise exception 'GAGAL: I2 impor ekspor sendiri gagal setelah go-live: %', r; end if;
+  r := public.admin_config_import(jsonb_set(j, '{app_settings,payment_live_since}', '"2020-01-01T00:00:00Z"'), false);
+  if (r ->> 'valid')::boolean or (r -> 'problems') ->> 0 not like '%payment_live_since%' then raise exception 'GAGAL: I3 dry-run tidak melaporkan payment_live_since: %', r; end if;
+  begin perform public.admin_config_import(jsonb_set(j, '{app_settings,payment_live_since}', '"2020-01-01T00:00:00Z"'), true); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' or sqlerrm not like 'impor_dibatalkan%' then raise exception 'GAGAL: I4 impor dengan payment_live_since tidak ditolak (%)', sqlerrm; end if; end;
+  reset role;
+  if (select value from public.app_settings where key = 'payment_live_since') is distinct from before then raise exception 'GAGAL: I4 payment_live_since berubah lewat impor'; end if;
+end $$;
+select pg_temp.ok('I1-I4 ekspor tanpa payment_live_since, impor ekspor sendiri tetap jalan, impor yang memuatnya ditolak utuh', true);
 \o
 \echo 'payment-go-live.test.sql: SEMUA LULUS'
 rollback;
