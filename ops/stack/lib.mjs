@@ -38,18 +38,24 @@ async function allUsers() {
     out.push(...r.data.users); if (r.data.users.length < 1000) break;
   } return out;
 }
-const hasVerifiedFactor = async (id) => ((await svc.auth.admin.mfa.listFactors({ userId: id })).data?.factors || []).some((f) => f.status === "verified");
 /**
- * Keadaan admin di lingkungan sebelum uji MFA: admin uji sisa run sebelumnya dinonaktifkan (bukan dihapus; email domain uji),
+ * Keadaan admin di lingkungan sebelum uji MFA: admin uji sisa run/uji lain dinonaktifkan (bukan dihapus; email domain uji),
  * admin SUNGGUHAN tanpa faktor MFA terverifikasi dihitung (tidak disentuh). Tidak mencetak email admin sungguhan.
+ * Dibaca langsung dari database (admin_users + auth.users + auth.mfa_factors): akun yang dibuat uji SQL lewat INSERT langsung
+ * tidak selalu muncul di Admin API GoTrue, sehingga email-nya tidak bisa diandalkan dari sana.
  */
 export async function prepareAdminsForMfaTest() {
-  const users = await allUsers(); const email = new Map(users.map((u) => [u.id, u.email]));
-  const { data: admins, error } = await svc.from("admin_users").select("user_id,active"); if (error) throw new Error("admin_users: " + error.message);
-  const stale = admins.filter((a) => a.active && isTestEmail(email.get(a.user_id))).map((a) => a.user_id);
+  const db = process.env.SUPABASE_DB_URL || process.env.DB_URL;
+  if (!db) throw new Error("SUPABASE_DB_URL/DB_URL wajib untuk memeriksa admin sebelum uji MFA");
+  const { execFileSync } = await import("node:child_process");
+  const out = execFileSync("psql", [db, "-X", "-v", "ON_ERROR_STOP=1", "-Atc",
+    "select a.user_id || '|' || coalesce(lower(u.email), '') || '|' || exists (select 1 from auth.mfa_factors f where f.user_id = a.user_id and f.status = 'verified') " +
+    "from public.admin_users a left join auth.users u on u.id = a.user_id where a.active"], { encoding: "utf8" });
+  const rows = out.split("\n").filter(Boolean).map((l) => { const [id, email, fac] = l.split("|"); return { id, test: isTestEmail(email), factor: fac === "t" }; });
+  const stale = rows.filter((r) => r.test).map((r) => r.id);
   if (stale.length) { const r = await svc.from("admin_users").update({ active: false }).in("user_id", stale); if (r.error) throw new Error("nonaktifkan admin uji lama: " + r.error.message); }
-  let realWithoutFactor = 0; for (const a of admins) if (a.active && !isTestEmail(email.get(a.user_id)) && !(await hasVerifiedFactor(a.user_id))) realWithoutFactor++;
-  return { adminUjiLamaDinonaktifkan: stale.length, adminSungguhanAktif: admins.filter((a) => a.active && !isTestEmail(email.get(a.user_id))).length, adminSungguhanTanpaFaktor: realWithoutFactor };
+  const real = rows.filter((r) => !r.test);
+  return { adminUjiLamaDinonaktifkan: stale.length, adminSungguhanAktif: real.length, adminSungguhanTanpaFaktor: real.filter((r) => !r.factor).length };
 }
 export async function snapshotSecurity() {
   const r = await svc.from("security_settings").select("key,value").in("key", ["admin_mfa_required", "admin_password_policy_required"]);
