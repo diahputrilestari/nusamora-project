@@ -53,6 +53,8 @@ export const RESERVED_SEGMENTS: readonly string[] = [
   "bantuan", "tutorial", "info", "portofolio", "syarat-ketentuan", "kebijakan-privasi", "live", "undangan",
   // aset & sistem
   "assets", "assets-signature", "prerender", "next", "static", "robots", "sitemap", "favicon",
+  // rute penyaji halaman vanilla di Next (editor 3D lanjutan, panel admin)
+  "editor-3d", "legacy-admin", "legacy-editor",
 ];
 const RESERVED = new Set(RESERVED_SEGMENTS);
 export const isReservedSegment = (s: string): boolean => RESERVED.has(s.toLowerCase());
