@@ -10,8 +10,8 @@ berjalan di GitHub Actions (`next-ci`), karena registry npm diblokir di lingkung
 next/src/
   app/
     [locale]/(marketing)/          beranda (dimigrasi di Fase 2)
-    [locale]/(auth)/login/         /masuk, /en/login (Server Action)
-    [locale]/(dashboard)/          requireUser() di layout; /akun, /en/dashboard
+    [locale]/(auth)/login/         /login, /en/login (Server Action)
+    [locale]/(dashboard)/          requireUser() di layout DAN tiap halaman; /dashboard, /en/dashboard
     [locale]/(admin)/              requireAdmin() + MFA dari DB di layout; /admin, /en/admin
     [locale]/(public-invitation)/[slug]/   /<slug>, /en/<slug> (noindex, no-referrer)
     [locale]/[...rest]/            404 dinamis (bernonce)
@@ -45,7 +45,7 @@ Aturan:
 
 | URL | Hasil |
 | --- | --- |
-| `/`, `/masuk`, `/akun`, `/admin` | Bahasa Indonesia, tanpa awalan, tanpa redirect |
+| `/`, `/login`, `/dashboard`, `/admin` | Bahasa Indonesia, tanpa awalan, tanpa redirect |
 | `/en`, `/en/login`, `/en/dashboard`, `/en/admin` | Bahasa Inggris |
 | `/<slug>` | Undangan (URL lama tetap jalan) |
 | `/en/<slug>` | Undangan dengan antarmuka Inggris |
@@ -60,7 +60,7 @@ Aturan:
   1. Setiap folder rute statis terdaftar.
   2. Setiap pathname publik tercadang.
   3. Setiap segmen tercadang juga ditolak `slug_available` di database, kecuali celah yang terdokumentasi (`KNOWN_DB_GAPS`, lihat laporan).
-- Nama URL Indonesia login/dashboard sengaja tetap `/masuk` dan `/akun` (URL production). Mengganti ke `/login` dan `/dashboard` cukup mengubah `PATHNAMES`, tetapi itu keputusan pemilik (mengubah URL publik).
+- Rute final (keputusan pemilik 29 Nov 2026): `/login`, `/register`, `/dashboard`, `/admin` di kedua bahasa. Nama lama (`/masuk`, `/akun`, …) tetap tercadang dan menghasilkan 404. Daftar lengkap: `docs/migration/05-app.md`.
 
 ## 3. Autentikasi dan otorisasi
 
