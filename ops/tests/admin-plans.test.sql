@@ -1,6 +1,10 @@
 -- Uji DB admin-plans.sql: validasi paket, alasan perubahan harga, diskon/harga khusus (jadwal, tabrakan), harga efektif di checkout, mata uang, riwayat, hak akses.
 \set ON_ERROR_STOP on
 \set QUIET on
+-- Laporan admin hanya menghitung transaksi LIVE (sandbox-separation.sql). Uji ini mensimulasikan kondisi setelah GO-LIVE
+-- (payment-go-live.sql); sebagai postgres, nilai lebih dulu dari data uji agar transaksi uji tercatat live.
+insert into public.app_settings (key, value) values ('payment_live_since', to_jsonb((now() - interval '400 days')::text))
+on conflict (key) do update set value = excluded.value;
 delete from public.payment_events where order_id like 'NMAP%'; delete from public.payments where user_id in (select id from auth.users where email like 'ap.%@uji.nusamora.test'); delete from public.invoices where number like 'AP-%' or user_id in (select id from auth.users where email like 'ap.%@uji.nusamora.test');
 delete from public.invitations where slug like 'ap-%'; delete from public.plan_discounts; delete from public.plan_prices; delete from public.plan_changes;
 delete from auth.users where email like 'ap.%@uji.nusamora.test';

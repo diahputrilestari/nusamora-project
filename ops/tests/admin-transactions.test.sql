@@ -1,6 +1,10 @@
 -- Uji DB admin-transactions.sql: pemetaan status Midtrans, detail, tidak ada jalan pintas ke LUNAS, alur refund, ekspor, hak akses.
 \set ON_ERROR_STOP on
 \set QUIET on
+-- Laporan admin hanya menghitung transaksi LIVE (sandbox-separation.sql). Uji ini mensimulasikan kondisi setelah GO-LIVE
+-- (payment-go-live.sql); sebagai postgres, nilai lebih dulu dari data uji agar transaksi uji tercatat live.
+insert into public.app_settings (key, value) values ('payment_live_since', to_jsonb((now() - interval '400 days')::text))
+on conflict (key) do update set value = excluded.value;
 delete from public.payment_events where order_id like 'NMAT%'; delete from public.payments where order_id like 'NMAT%'; delete from public.invoices where number like 'AT-%'; delete from public.invitations where slug like 'at-%';
 delete from auth.users where email like 'at.%@uji.nusamora.test';
 create or replace function pg_temp.as_user(u uuid) returns void language plpgsql as $$ begin reset role; perform set_config('request.jwt.claim.sub', u::text, false); perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, false); set role authenticated; end $$;

@@ -1,6 +1,10 @@
 -- Uji DB admin-dashboard.sql: pendapatan tidak menghitung pending/gagal, bersih = lunas, status undangan, deret waktu konsisten, hak akses.
 \set ON_ERROR_STOP on
 \set QUIET on
+-- Laporan admin hanya menghitung transaksi LIVE (sandbox-separation.sql). Uji ini mensimulasikan kondisi setelah GO-LIVE
+-- (payment-go-live.sql); sebagai postgres, nilai lebih dulu dari data uji agar transaksi uji tercatat live.
+insert into public.app_settings (key, value) values ('payment_live_since', to_jsonb((now() - interval '400 days')::text))
+on conflict (key) do update set value = excluded.value;
 delete from auth.users where email like 'ad.%@uji.nusamora.test';
 create or replace function pg_temp.as_user(u uuid) returns void language plpgsql as $$ begin reset role; perform set_config('request.jwt.claim.sub', u::text, false); perform set_config('request.jwt.claims', json_build_object('sub', u::text, 'role', 'authenticated')::text, false); set role authenticated; end $$;
 grant execute on function pg_temp.as_user(uuid) to public;

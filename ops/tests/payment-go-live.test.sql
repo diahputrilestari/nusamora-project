@@ -1,0 +1,97 @@
+-- Uji GO-LIVE pembayaran (backend/payment-go-live.sql). Satu transaksi, ROLLBACK di akhir.
+\set ON_ERROR_STOP on
+\set QUIET on
+\o /dev/null
+begin;
+create or replace function pg_temp.ok(name text, cond boolean) returns void language plpgsql as $$
+begin if cond is not true then raise exception 'GAGAL: %', name; end if; raise notice 'LULUS  %', name; end $$;
+-- sesi pengguna tiruan (aal = tingkat MFA di JWT)
+create or replace function pg_temp.as_user(u uuid, aal text) returns void language plpgsql as $$ begin reset role;
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', aal)::text, true);
+  set role authenticated; end $$;
+grant execute on function pg_temp.as_user(uuid, text) to public;
+grant select, insert, update, delete on public.app_settings to authenticated;   -- hak tabel default Supabase (RLS tetap berlaku)
+
+insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'gl.super@uji.local'), ('22222222-2222-4222-8222-222222222222', 'gl.ops@uji.local'), ('33333333-3333-4333-8333-333333333333', 'gl.cust@uji.local');
+insert into public.admin_roles (key, label) values ('ops_uji', 'Ops Uji') on conflict do nothing;
+insert into public.role_permissions (role, permission) values ('ops_uji', 'settings.write'), ('ops_uji', 'settings.read') on conflict do nothing;
+insert into public.admin_users (user_id, role) values ('11111111-1111-4111-8111-111111111111', 'super_admin'), ('22222222-2222-4222-8222-222222222222', 'ops_uji');
+delete from public.app_settings where key = 'payment_live_since';
+
+select pg_temp.ok('A1 payment_live_since adalah kunci dikenal', public.app_setting_known('payment_live_since'));
+select pg_temp.ok('A2 kunci lain tetap dikenal (daftar lama utuh)', public.app_setting_known('midtrans_mode') and public.app_setting_known('social_linkedin') and not public.app_setting_known('kunci_ngawur'));
+
+-- sebelum go-live: invoice baru = sandbox
+insert into public.invoices (user_id, number, description, amount) values ('33333333-3333-4333-8333-333333333333', 'GL-SEBELUM', 'uji', 1000);
+select pg_temp.ok('B1 sebelum go-live invoice ditandai sandbox', (select is_sandbox from public.invoices where number = 'GL-SEBELUM'));
+
+-- kewenangan
+do $$ begin
+  perform pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal2');
+  begin insert into public.app_settings (key, value) values ('payment_live_since', to_jsonb(now()::text)); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: C1 admin non-super dengan settings.write bisa mengisi'; end if; end;
+  reset role;
+end $$;
+select pg_temp.ok('C1 admin biasa (settings.write, aal2) ditolak', true);
+do $$ begin
+  perform pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal1');
+  begin perform public.admin_payment_go_live(); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: C2 super admin tanpa MFA bisa go-live'; end if; end;
+  reset role;
+end $$;
+select pg_temp.ok('C2 super admin tanpa MFA (aal1) ditolak', true);
+do $$ begin
+  perform pg_temp.as_user('33333333-3333-4333-8333-333333333333', 'aal2');
+  begin perform public.admin_payment_go_live(); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: C3 pelanggan bisa go-live'; end if; end;
+  reset role;
+end $$;
+select pg_temp.ok('C3 pelanggan ditolak', true);
+select pg_temp.ok('C4 anon tidak bisa memanggil RPC go-live', not has_function_privilege('anon', 'public.admin_payment_go_live()', 'execute'));
+
+-- validasi nilai (sebagai postgres)
+do $$ begin
+  begin insert into public.app_settings (key, value) values ('payment_live_since', '"bukan-tanggal"'); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: D1 nilai bukan tanggal diterima'; end if; end;
+  begin insert into public.app_settings (key, value) values ('payment_live_since', to_jsonb((now() + interval '2 days')::text)); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: D2 tanggal masa depan diterima'; end if; end;
+  begin insert into public.app_settings (key, value) values ('payment_live_since', '123'); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: D3 angka diterima'; end if; end;
+end $$;
+select pg_temp.ok('D1-D3 nilai tidak valid / masa depan ditolak', true);
+
+-- super admin + aal2 berhasil, tercatat di audit_logs
+create temp table r(v jsonb); grant all on r to authenticated;
+select pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal2');
+insert into r select public.admin_payment_go_live();
+reset role;
+select pg_temp.ok('E1 super admin dengan MFA aal2 berhasil go-live', (select (v->>'ok')::boolean from r));
+select pg_temp.ok('E2 perubahan tercatat di audit_logs', exists (select 1 from public.audit_logs where table_name = 'app_settings' and row_id = 'payment_live_since'));
+
+-- setelah go-live: invoice baru = live dan terbaca laporan (invoices_real)
+insert into public.invoices (user_id, number, description, amount, created_at) values ('33333333-3333-4333-8333-333333333333', 'GL-SESUDAH', 'uji', 2000, now() + interval '1 second');
+select pg_temp.ok('F1 invoice setelah go-live tidak sandbox', not (select is_sandbox from public.invoices where number = 'GL-SESUDAH'));
+select pg_temp.ok('F2 laporan (invoices_real) memuat invoice live, bukan sandbox',
+  exists (select 1 from public.invoices_real where number = 'GL-SESUDAH') and not exists (select 1 from public.invoices_real where number = 'GL-SEBELUM'));
+select pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal2');
+insert into r select public.admin_payment_live_status();
+reset role;
+select pg_temp.ok('F3 status go-live terbaca admin', (select v->>'live_since' is not null and (v->>'live_invoices')::int >= 1 from r where v ? 'live_since'));
+
+-- hapus kunci hanya oleh otoritas
+do $$ begin
+  perform pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal2');
+  delete from public.app_settings where key = 'payment_live_since';
+  reset role;
+end $$;
+select pg_temp.ok('G1 admin biasa tidak bisa menghapus payment_live_since', exists (select 1 from public.app_settings where key = 'payment_live_since'));
+-- kunci lain tetap divalidasi seperti sebelumnya
+do $$ begin
+  begin insert into public.app_settings (key, value) values ('midtrans_mode', '"ngawur"'); raise exception 'LOLOS';
+  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: H1 validasi kunci lain hilang'; end if; end;
+end $$;
+select pg_temp.ok('H1 validasi kunci lain tetap berlaku', true);
+\o
+\echo 'payment-go-live.test.sql: SEMUA LULUS'
+rollback;
