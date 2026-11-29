@@ -42,13 +42,25 @@ with sync_playwright() as p:
         chk(f"[{name}] kanvas WebGL terpasang", has_canvas)
         ctx.close()
     if NET:
-        for page, glob_name in [("masuk.html", "supabase"), ("admin.html", "supabase"), ("live/index.html", "THREE")]:
-            ctx = b.new_context(); pg = ctx.new_page(); errs = []
+        # Halaman dengan <script integrity>: file CDN asli harus termuat (200) tanpa galat integrity di konsol.
+        # Pemeriksaan global hanya untuk halaman yang tidak berpindah sendiri (admin.html mengalihkan tamu ke /masuk).
+        for page, glob_name in [("masuk.html", "supabase"), ("admin.html", None), ("konten.html", "supabase"), ("live/index.html", "THREE")]:
+            ctx = b.new_context(); pg = ctx.new_page(); errs, loaded = [], []
             pg.on("console", lambda m: errs.append(m.text[:200]) if "integrity" in m.text.lower() else None)
+            pg.on("response", lambda r: loaded.append((r.url, r.status)) if ("cdn.jsdelivr.net" in r.url or "cdnjs.cloudflare.com" in r.url) else None)
             pg.goto(f"{BASE}/{page}", wait_until="load"); pg.wait_for_timeout(1500)
-            chk(f"[{page}] CDN dengan integrity dimuat (window.{glob_name})", pg.evaluate(f"typeof window.{glob_name} !== 'undefined'"), errs[:2])
+            chk(f"[{page}] file CDN ber-integrity termuat (200)", bool(loaded) and all(st == 200 for _, st in loaded), loaded[:3])
             chk(f"[{page}] tanpa galat integrity", not errs, errs[:2])
+            if glob_name: chk(f"[{page}] skrip dieksekusi (window.{glob_name})", pg.evaluate(f"typeof window.{glob_name} !== 'undefined'"))
             ctx.close()
+        # Kontrol negatif: integrity yang salah HARUS diblokir browser (membuktikan SRI benar-benar aktif, tidak diam-diam mati).
+        ctx = b.new_context(); pg = ctx.new_page(); errs = []
+        pg.on("console", lambda m: errs.append(m.text[:200]))
+        pg.goto(f"{BASE}/robots.txt")
+        pg.set_content('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js" integrity="sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" crossorigin="anonymous"></script>')
+        pg.wait_for_timeout(2500)
+        chk("integrity salah diblokir browser (skrip tidak dieksekusi)", pg.evaluate("typeof window.supabase === 'undefined'") and any("integrity" in e.lower() for e in errs), errs[:2])
+        ctx.close()
     else:
         print("INFO bagian CDN+integrity dilewati (SRI_NETWORK != 1); dijalankan di CI security-batch-a")
     b.close()
