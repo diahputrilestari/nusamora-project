@@ -6,6 +6,12 @@
 # bucket TIDAK disentuh (itu hasil rantai SQL), sehingga restore tidak bisa merusaknya.
 set -euo pipefail
 F="${1:?berkas backup}"; TARGET="${2:?TARGET_DB_URL}"
+# Pengaman production: bila ref production diketahui (PRODUCTION_REF / SUPABASE_PRODUCTION_REF) dan target memuatnya, restore hanya
+# berjalan dengan konfirmasi eksplisit ALLOW_PRODUCTION_RESTORE=ya-pulihkan-production (pemulihan bencana sungguhan oleh pemilik).
+for r in "${PRODUCTION_REF:-}" "${SUPABASE_PRODUCTION_REF:-}"; do
+  if [ -n "$r" ] && [[ "$TARGET" == *"$r"* ]] && [ "${ALLOW_PRODUCTION_RESTORE:-}" != "ya-pulihkan-production" ]; then
+    echo "DITOLAK: target adalah proyek PRODUCTION. Untuk pemulihan bencana sungguhan set ALLOW_PRODUCTION_RESTORE=ya-pulihkan-production"; exit 4; fi
+done
 [ "${3:-}" = "--yes-overwrite" ] || { echo "Tambahkan --yes-overwrite: semua data tabel public & akun (auth.users, identities, mfa_factors) tujuan akan diganti"; exit 2; }
 [ -f "$F.sha256" ] && ( cd "$(dirname "$F")" && sha256sum -c "$(basename "$F").sha256" )
 T0=$(date +%s); TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT; TAR="$F"

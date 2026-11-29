@@ -28,3 +28,46 @@ export async function login(email, password) { const c = mk(); const r = await c
 export async function enrollTotp(c, name = "uji") { const e = await c.auth.mfa.enroll({ factorType: "totp", friendlyName: name + "-" + Math.random().toString(36).slice(2, 7) }); if (e.error) throw new Error("enroll: " + e.error.message); const v = await c.auth.mfa.challengeAndVerify({ factorId: e.data.id, code: await freshCode(e.data.totp.secret) }); if (v.error) throw new Error("verify: " + v.error.message); return { factorId: e.data.id, secret: e.data.totp.secret }; }
 export async function elevate(c, factor) { const v = await c.auth.mfa.challengeAndVerify({ factorId: factor.factorId, code: await freshCode(factor.secret) }); if (v.error) throw new Error("elevate: " + v.error.message); const s = await c.auth.getSession(); return s.data.session.access_token; }
 export async function fn(name, token, body, extra = {}) { const r = await fetch(`${URL_}/functions/v1/${name}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON, Origin: ORIGIN, ...(token ? { Authorization: "Bearer " + token } : {}), ...extra }, body: JSON.stringify(body) }); let j = null; try { j = await r.json(); } catch {} return { status: r.status, body: j, headers: r.headers }; }
+// ---- isolasi & pembersihan (uji berjalan di stack bersama dan di staging yang dipakai berulang)
+// Semua akun buatan harness memakai domain non-routable ini; tidak pernah dipakai pengguna sungguhan.
+export const TEST_DOMAIN = "@uji.nusamora.test";
+const isTestEmail = (e) => typeof e === "string" && e.toLowerCase().endsWith(TEST_DOMAIN);
+async function allUsers() {
+  const out = []; for (let page = 1; page < 200; page++) {
+    const r = await svc.auth.admin.listUsers({ page, perPage: 1000 }); if (r.error) throw new Error("listUsers: " + r.error.message);
+    out.push(...r.data.users); if (r.data.users.length < 1000) break;
+  } return out;
+}
+const hasVerifiedFactor = async (id) => ((await svc.auth.admin.mfa.listFactors({ userId: id })).data?.factors || []).some((f) => f.status === "verified");
+/**
+ * Keadaan admin di lingkungan sebelum uji MFA: admin uji sisa run sebelumnya dinonaktifkan (bukan dihapus; email domain uji),
+ * admin SUNGGUHAN tanpa faktor MFA terverifikasi dihitung (tidak disentuh). Tidak mencetak email admin sungguhan.
+ */
+export async function prepareAdminsForMfaTest() {
+  const users = await allUsers(); const email = new Map(users.map((u) => [u.id, u.email]));
+  const { data: admins, error } = await svc.from("admin_users").select("user_id,active"); if (error) throw new Error("admin_users: " + error.message);
+  const stale = admins.filter((a) => a.active && isTestEmail(email.get(a.user_id))).map((a) => a.user_id);
+  if (stale.length) { const r = await svc.from("admin_users").update({ active: false }).in("user_id", stale); if (r.error) throw new Error("nonaktifkan admin uji lama: " + r.error.message); }
+  let realWithoutFactor = 0; for (const a of admins) if (a.active && !isTestEmail(email.get(a.user_id)) && !(await hasVerifiedFactor(a.user_id))) realWithoutFactor++;
+  return { adminUjiLamaDinonaktifkan: stale.length, adminSungguhanAktif: admins.filter((a) => a.active && !isTestEmail(email.get(a.user_id))).length, adminSungguhanTanpaFaktor: realWithoutFactor };
+}
+export async function snapshotSecurity() {
+  const r = await svc.from("security_settings").select("key,value").in("key", ["admin_mfa_required", "admin_password_policy_required"]);
+  if (r.error) throw new Error("security_settings: " + r.error.message); return r.data;
+}
+export async function restoreSecurity(rows) {
+  for (const { key, value } of rows) { const r = await svc.from("security_settings").update({ value }).eq("key", key); if (r.error) throw new Error("pulihkan " + key + ": " + r.error.message); }
+  const now = await snapshotSecurity(); return rows.every((x) => JSON.stringify(now.find((y) => y.key === x.key)?.value) === JSON.stringify(x.value));
+}
+/** Hapus akun buatan run ini (hanya domain uji; admin_users ikut terhapus lewat ON DELETE CASCADE). */
+export async function deleteTestUsers(ids) {
+  let deleted = 0; const failed = [];
+  const email = new Map((await allUsers()).map((u) => [u.id, u.email]));
+  for (const id of ids) {
+    if (!email.has(id)) continue;
+    if (!isTestEmail(email.get(id))) { failed.push(id + ":bukan-akun-uji"); continue; }
+    const r = await svc.auth.admin.deleteUser(id); if (r.error) failed.push(id + ":" + r.error.message); else deleted++;
+  } return { deleted, failed };
+}
+/** Semua akun domain uji dengan cap waktu run ini. */
+export async function testUserIdsWithStamp(stamp) { return (await allUsers()).filter((u) => isTestEmail(u.email) && u.email.includes("." + stamp + "@")).map((u) => u.id); }

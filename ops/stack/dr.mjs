@@ -1,23 +1,32 @@
 // Uji backup/restore END-TO-END pada Postgres+Storage NYATA: seed -> backup (DB terenkripsi + Storage) -> kerusakan -> restore -> verifikasi + pengukuran.
 // Env tambahan: SUPABASE_DB_URL. Butuh pg_dump/pg_restore/psql (versi mayor sama dengan server) dan openssl.
-import { check, info, finish, svc, mk, mkUser, login, enrollTotp, elevate, URL_, ANON, SERVICE, env } from "./lib.mjs";
+import { check, info, finish, svc, mk, mkUser, login, enrollTotp, elevate, URL_, ANON, SERVICE, env, snapshotSecurity, restoreSecurity, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, writeFileSync, statSync, mkdirSync, rmSync, existsSync, readFileSync } from "node:fs";
 const DB = env("SUPABASE_DB_URL"), OPS = new URL("..", import.meta.url).pathname;
+// Uji ini MENGHAPUS lalu memulihkan data: tidak boleh pernah berjalan ke production.
+for (const r of [process.env.PRODUCTION_REF, process.env.SUPABASE_PRODUCTION_REF].filter(Boolean)) {
+  if (DB.includes(r) || URL_.includes(r)) { console.error("DITOLAK: target uji backup/restore adalah proyek PRODUCTION"); process.exit(2); }
+}
 const WORK = process.env.DR_WORK || "dr-work"; rmSync(WORK, { recursive: true, force: true }); mkdirSync(WORK, { recursive: true });
 writeFileSync(`${WORK}/pass.txt`, randomBytes(24).toString("hex") + "\n", { mode: 0o600 });
+// passphrase SALAH sungguhan (bukan berkas yang tidak ada) untuk uji penolakan dekripsi
+writeFileSync(`${WORK}/wrong.txt`, randomBytes(24).toString("hex") + "\n", { mode: 0o600 });
 const sh = (cmd, args, e = {}) => { const t0 = Date.now(); const r = spawnSync(cmd, args, { env: { ...process.env, ...e }, encoding: "utf8", maxBuffer: 1 << 28 }); const o = { ms: Date.now() - t0, code: r.status, out: (r.stdout || "") + (r.stderr || "") }; if (r.status !== 0) console.log(`--- [${cmd.split("/").pop()} ${args.slice(0, 1).join(" ").split("/").pop()}] exit=${r.status}\n${o.out.slice(-1500)}\n---`); return o; };
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const PW = "Uji-Sandi-Panjang#2026", stamp = Date.now().toString(36), E = (n) => `${n}.${stamp}@uji.nusamora.test`;
 
+// setelan keamanan awal: seed menyalakan penegakan MFA (untuk menguji pemulihan setelan); nilai awal dikembalikan di akhir
+const sec0 = await snapshotSecurity(); info("setelan keamanan awal (dikembalikan di akhir)", sec0);
+const files = []; // {bucket,path,sha,bytes}
+try {
 // ---- seed: akun, admin ber-MFA, berkas Storage
 const users = []; for (let i = 0; i < 25; i++) users.push(await mkUser(E("u" + i), PW));
 const adm = await mkUser(E("adm"), PW); await svc.from("admin_users").insert({ user_id: adm.id, role: "super_admin", active: true });
 const A = await login(E("adm"), PW); const factor = await enrollTotp(A.c, "dr");
 await svc.from("security_settings").update({ value: true }).eq("key", "admin_mfa_required");
 await svc.from("admin_users").update({ mfa_approved_at: new Date().toISOString() }).eq("user_id", adm.id);
-const files = []; // {bucket,path,sha,bytes}
 const up = async (bucket, path, buf, type = "image/webp") => { const r = await svc.storage.from(bucket).upload(path, buf, { contentType: type, upsert: true }); if (r.error) throw new Error(`upload ${bucket}/${path}: ${r.error.message}`); files.push({ bucket, path, sha: sha(buf), bytes: buf.length }); };
 for (let i = 0; i < 80; i++) { const u = users[i % users.length]; await up("invitation-media", `${u.id}/foto ${i}.webp`, randomBytes(2000 + ((i * 7919) % 250000))); }
 for (let i = 0; i < 10; i++) await up("invitation-media", `${users[0].id}/galeri/Foto Pernikahan (${i}).webp`, randomBytes(30000 + i * 1000));
@@ -26,7 +35,9 @@ const totalBytes = files.reduce((a, f) => a + f.bytes, 0);
 info("seed", { akun: users.length + 1, berkas: files.length, bytes: totalBytes });
 
 // ---- snapshot SEBELUM
-const before = sh(`${OPS}backup/integrity.sh`, [DB]); writeFileSync(`${WORK}/before.txt`, before.out); check("snapshot integritas sebelum backup", before.code === 0 && before.out.split("\n").length > 20, before.out.slice(0, 300));
+const before = sh(`${OPS}backup/integrity.sh`, [DB]); writeFileSync(`${WORK}/before.txt`, before.out);
+// batas waktu: baris backup_log sampai titik ini harus kembali identik; sesudahnya hanya catatan aktivitas backup/restore
+const T = sh("psql", [DB, "-Atc", "select now()"]).out.trim(); check("snapshot integritas sebelum backup", before.code === 0 && before.out.split("\n").length > 20, before.out.slice(0, 300));
 const count = (txt, tbl) => { const l = txt.split("\n").find((x) => x.startsWith(tbl + "|")); return l ? Number(l.split("|")[1]) : null; };
 const tables = before.out.trim().split("\n").map((l) => l.split("|")[0]); const rowsBefore = before.out.trim().split("\n").reduce((a, l) => a + (Number(l.split("|")[1]) || 0), 0);
 
@@ -61,9 +72,16 @@ const m = rst.out.match(/cocok=(\d+) gagal=(\d+)/);
 // ---- verifikasi
 const after = sh(`${OPS}backup/integrity.sh`, [DB]); writeFileSync(`${WORK}/after.txt`, after.out);
 // security_events berisi event baru selama uji (rl, restore): bandingkan tanpa tabel yang memang berubah karena aktivitas
-const strip = (t) => t.split("\n").filter((l) => !/^public\.(security_events|rate_limits)\|/.test(l)).join("\n");
+// backup_log mencatat aktivitas backup/restore itu sendiri (restore-db.sh menambah baris 'restore'); diverifikasi terpisah di bawah
+const strip = (t) => t.split("\n").filter((l) => !/^public\.(security_events|rate_limits|backup_log)\|/.test(l)).join("\n");
 const diffLines = strip(before.out).split("\n").filter((l, i) => l !== strip(after.out).split("\n")[i]);
-check("integritas DB: jumlah baris & md5 isi identik untuk semua tabel (selain security_events/rate_limits)", diffLines.length === 0, diffLines.slice(0, 5).join(" || "));
+check("integritas DB: jumlah baris & md5 isi identik untuk semua tabel (selain security_events/rate_limits/backup_log)", diffLines.length === 0, diffLines.slice(0, 5).join(" || "));
+const blBefore = (before.out.split("\n").find((l) => l.startsWith("public.backup_log|")) || "").split("|").slice(1).join("|");
+const q = (sql) => sh("psql", [DB, "-v", "ON_ERROR_STOP=1", "-Atc", sql]).out.trim();
+const blOld = q(`select count(*)||'|'||coalesce(md5(string_agg(x::text,'~' order by x::text)),'-') from public.backup_log x where at <= '${T}'`);
+check("backup_log: semua catatan sebelum backup kembali identik", blBefore !== "" && blOld === blBefore, `${blOld} vs ${blBefore}`);
+const blNew = q(`select coalesce(string_agg(kind||':'||ok, ',' order by at), '') from public.backup_log where at > '${T}'`);
+check("backup_log: setelah restore tercatat tepat satu 'restore' sukses", blNew === "restore:true", blNew);
 const delta = {}; for (const t of tables) { const b = count(before.out, t), a = count(after.out, t); if (b !== a) delta[t] = { sebelum: b, sesudah: a }; } info("selisih jumlah baris sebelum vs sesudah", delta);
 let okFiles = 0, badFiles = []; for (const f of files) { const d = await svc.storage.from(f.bucket).download(f.path); if (!d.error && sha(Buffer.from(await d.data.arrayBuffer())) === f.sha) okFiles++; else badFiles.push(f.path); }
 check("semua berkas seed kembali dengan SHA-256 identik", okFiles === files.length, `${okFiles}/${files.length} ${badFiles.slice(0, 3)}`);
@@ -80,4 +98,14 @@ const cust = await mk().auth.signInWithPassword({ email: E("u20"), password: PW 
 const del = await mk().auth.signInWithPassword({ email: E("u3"), password: PW }); check("akun yang dihapus sebelum bencana dipulihkan & bisa login", !del.error, del.error?.message);
 const metrics = { waktu_detik: { backup_db: bdb.ms / 1000, backup_storage: bst.ms / 1000, restore_db: rdb.ms / 1000, restore_storage: rst.ms / 1000, total_pemulihan: (rdb.ms + rst.ms) / 1000 }, ukuran_byte: sizes, data_seed: { tabel: tables.length, total_baris: rowsBefore, berkas: files.length, byte_berkas: totalBytes }, berkas_dipulihkan: { sukses: okFiles, dari: files.length, restore_storage_cocok: m ? Number(m[1]) : null, restore_storage_gagal: m ? Number(m[2]) : null }, selisih_baris: delta, selisih_sidik_jari: diffLines.length };
 console.log("METRIK " + JSON.stringify(metrics, null, 1)); writeFileSync("stack-results/dr-metrics.json", JSON.stringify(metrics, null, 1));
+} finally {
+  // bersihkan data uji run ini: berkas seed, akun seed (domain uji), setelan keamanan awal
+  for (const f of files) await svc.storage.from(f.bucket).remove([f.path]);
+  const left = []; for (const f of files) { const d = await svc.storage.from(f.bucket).download(f.path); if (!d.error) left.push(f.path); }
+  check("Z1 berkas seed uji dihapus", left.length === 0, left.slice(0, 3).join(", "));
+  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
+  check("Z2 akun seed uji dihapus", del.failed.length === 0, JSON.stringify(del));
+  check("Z3 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await restoreSecurity(sec0), JSON.stringify(sec0));
+  rmSync(WORK, { recursive: true, force: true });   // arsip backup + passphrase uji tidak ditinggalkan di runner/artefak
+}
 finish();

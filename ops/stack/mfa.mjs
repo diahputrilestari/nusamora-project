@@ -1,9 +1,18 @@
 // Skenario MFA pada GoTrue/PostgREST/Edge Runtime NYATA. Prasyarat: SQL skema + security-schema + security-mfa sudah diterapkan; fungsi admin ter-serve.
-import { check, info, finish, mk, svc, mkUser, login, enrollTotp, elevate, jwtClaims, fn, URL_, ANON, SERVICE } from "./lib.mjs";
+import { check, info, finish, mk, svc, mkUser, login, enrollTotp, elevate, jwtClaims, fn, URL_, ANON, SERVICE, snapshotSecurity, restoreSecurity, prepareAdminsForMfaTest, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 import { execFileSync } from "node:child_process";
 const PW = "Uji-Sandi-Panjang#2026";
 const stamp = Date.now().toString(36);
 const E = (n) => `${n}.${stamp}@uji.nusamora.test`;
+// ---- isolasi: lingkungan bisa berisi admin uji sisa run/uji lain dan penegakan MFA yang sudah menyala (staging dipakai berulang).
+// Nilai awal setelan keamanan dicatat lalu SELALU dikembalikan di akhir (finally), termasuk bila uji gagal di tengah.
+const sec0 = await snapshotSecurity(); info("setelan keamanan awal (dikembalikan di akhir)", sec0);
+const prep = await prepareAdminsForMfaTest(); info("persiapan admin", prep);
+check("P0 tidak ada admin SUNGGUHAN aktif tanpa faktor MFA terverifikasi (prasyarat mengaktifkan penegakan)", prep.adminSungguhanTanpaFaktor === 0,
+  `${prep.adminSungguhanTanpaFaktor} admin sungguhan belum mendaftarkan MFA: daftarkan TOTP untuk mereka atau nonaktifkan, lalu ulangi`);
+// Keadaan awal skenario: penegakan mati, karena S1-S3 menguji jalur pengaktifan dan S9 jalur break-glass.
+{ const r = await svc.from("security_settings").update({ value: false }).in("key", ["admin_mfa_required", "admin_password_policy_required"]); if (r.error) throw new Error("setelan awal: " + r.error.message); }
+try {
 const [sa, ct, cust, nw] = await Promise.all([mkUser(E("sa"), PW), mkUser(E("ct"), PW), mkUser(E("cust"), PW), mkUser(E("new"), PW)]);
 const addAdmin = async (u, role) => { const r = await svc.from("admin_users").insert({ user_id: u.id, role, active: true }); if (r.error) throw new Error("admin_users: " + r.error.message); };
 await addAdmin(sa, "super_admin"); await addAdmin(ct, "content");
@@ -97,4 +106,9 @@ f = await fn("admin-password", tok2, { new_password: "kopi-Hangat#Senja-4721" })
 const row = (await svc.from("admin_users").select("password_policy_at").eq("user_id", sa.id).single()).data; check("S10 password_policy_at tercatat", !!row?.password_policy_at);
 const ok2 = await mk().auth.signInWithPassword({ email: E("sa"), password: "kopi-Hangat#Senja-4721" }); check("S10 login dengan password baru berhasil", !ok2.error, ok2.error?.message);
 const ev = await svc.from("security_events").select("kind").in("kind", ["admin_password_changed", "admin_mfa_approved", "admin_mfa_reset", "security_settings_changed"]); info("event keamanan tercatat", [...new Set((ev.data || []).map((e) => e.kind))]);
+} finally {
+  check("Z1 setelan penegakan MFA & kebijakan sandi dikembalikan ke nilai awal", await restoreSecurity(sec0), JSON.stringify(sec0));
+  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
+  check("Z2 akun uji run ini dihapus (tidak ada admin uji tertinggal)", del.failed.length === 0 && del.deleted >= 5, JSON.stringify(del));
+}
 finish();

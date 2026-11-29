@@ -1,7 +1,8 @@
 // Batas Auth & lockout pada GoTrue NYATA. Config CI: sign_in_sign_ups=20 / 5 mnt per IP, email_sent=2, hook password_verification_attempt aktif.
-import { check, info, finish, mk, svc, mkUser, URL_, ANON } from "./lib.mjs";
+import { check, info, finish, mk, svc, mkUser, URL_, ANON, deleteTestUsers, testUserIdsWithStamp } from "./lib.mjs";
 const PW = "Uji-Sandi-Panjang#2026", stamp = Date.now().toString(36), E = (n) => `${n}.${stamp}@uji.nusamora.test`;
 const LIMIT = Number(process.env.SIGNIN_LIMIT || 20);
+try {
 const L = await mkUser(E("lock"), PW), M = await mkUser(E("other"), PW);
 const tryLogin = async (email, pw) => { const r = await mk().auth.signInWithPassword({ email, password: pw }); return r; };
 const HOOK = process.env.HOOK_ENABLED !== "false"; // false = plan Supabase tanpa Auth Hook (Free): lockout per-akun TIDAK aktif
@@ -48,4 +49,9 @@ check("6 reset password dibatasi setelah beberapa kali", rs.some((x) => x === 42
 // 7. sign-up (email konfirmasi)
 const su = []; for (let i = 0; i < 3; i++) { const r = await mk().auth.signUp({ email: E("su" + i), password: PW }); su.push(r.error ? (r.error.status || r.error.message) : "ok"); }
 info("7 signUp berturut-turut", su);
+} finally {
+  // akun uji run ini (domain uji) dihapus agar staging tidak menumpuk akun berpassword yang tertulis di repo
+  const del = await deleteTestUsers(await testUserIdsWithStamp(stamp));
+  check("Z1 akun uji run ini dihapus", del.failed.length === 0, JSON.stringify(del));
+}
 finish();
