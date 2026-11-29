@@ -165,7 +165,7 @@ test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
   test("URL lama vanilla: /masuk -> /login dengan next; /admin-keamanan tanpa sesi -> login", async ({ page }) => {
     const r = await page.request.get("/masuk?next=/admin", { maxRedirects: 0 });
     expect(r.status()).toBe(308);
-    expect(new URL(r.headers()["location"]!, "http://localhost:3000").pathname + new URL(r.headers()["location"]!, "http://localhost:3000").search).toBe("/login?next=/admin");
+    expect(new URL(r.headers()["location"]!, "http://localhost:3000").pathname + new URL(r.headers()["location"]!, "http://localhost:3000").search).toMatch(/^\/login\?next=(%2F|\/)admin$/);
     const k = await page.request.get("/admin-keamanan?page=x", { maxRedirects: 0 });
     expect(k.status()).toBe(307);
     expect(k.headers()["location"]).toBe("/login?next=%2Fadmin-keamanan");

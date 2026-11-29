@@ -7,7 +7,9 @@ test.beforeEach(async ({ page }) => { await page.request.post(`${MOCK}/__reset`)
 
 test.describe("resolusi rute", () => {
   test("rute tercadang tidak pernah dianggap slug undangan (tidak ada RPC), walau undangan bernama sama ada", async ({ page }) => {
-    for (const p of ["/masuk", "/akun", "/konten", "/cari-teman"]) expect((await page.goto(p))?.status(), p).toBe(404);
+    expect((await page.goto("/cari-teman"))?.status()).toBe(404);
+    // URL lama vanilla dialihkan ke rute Next (bukan slug undangan)
+    for (const [p, to] of [["/masuk", /\/login$/], ["/akun", /\/login\?next=%2Fdashboard$/], ["/konten", /\/artikel$/]] as const) { await page.goto(p); await expect(page, p).toHaveURL(to); }
     // Path bahasa lain di bawah /en: next-intl mengarahkan ke path yang benar (atau 404), tidak pernah dianggap slug undangan.
     for (const [p, to] of [["/en/paket", "/en/pricing"], ["/en/artikel", "/en/article"]] as const) {
       const r = await page.goto(p);

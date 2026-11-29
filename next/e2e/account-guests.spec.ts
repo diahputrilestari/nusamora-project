@@ -49,7 +49,7 @@ test.describe("pengaturan akun", () => {
     await f.locator('input[name="password"]').fill("pendek");
     await f.locator('input[name="confirm"]').fill("pendek");
     await f.getByRole("button", { name: "Perbarui kata sandi" }).click();
-    await expect(f.getByText("minimal 10 karakter")).toBeVisible();
+    await expect(f.getByText("Kata sandi minimal 10 karakter.")).toBeVisible();
     await f.locator('input[name="password"]').fill("rahasia-panjang-1");
     await f.locator('input[name="confirm"]').fill("rahasia-panjang-1");
     await f.getByRole("button", { name: "Perbarui kata sandi" }).click();
