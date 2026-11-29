@@ -61,7 +61,7 @@ Uji: `ops/tests/payment-go-live.test.sql` (15 kasus, satu transaksi + ROLLBACK),
 | # | Gerbang | Status | Tindakan pemilik |
 |---|---|---|---|
 | G1 | CI hijau (unit, build, e2e, SQL, SRI) | ✅ | — |
-| G2 | SQL + uji di Supabase **staging** | ⛔ ditolak aturan environment | GitHub > Settings > Environments > `staging` > Deployment branches: tambahkan `rebuild/*` (atau `rebuild/app`). Lalu Actions > staging > Run workflow, branch `rebuild/app`, phase `golive`, confirm `SAYA-YAKIN-INI-STAGING`, dan setujui. |
+| G2 | SQL + uji di Supabase **staging** | ✅ staging #46 (29 Nov 2026, commit `b81709ac`): rantai SQL diterapkan ulang (113 tabel), `payment-go-live` + `security-batch-a` lulus dalam ROLLBACK, `payment_live_since` belum diset, invoice sandbox 5 / live 0, slug bertabrakan dengan rute 0 | Fase staging lain (`verify`, `captcha`, `csp`, `guest`, `guestapi`, `content`, `midtrans-pay`) belum dijalankan ulang untuk `rebuild/app`. |
 | G3 | Aplikasi Next di Hostinger **staging** terhubung ke Supabase staging | ⛔ butuh akses hPanel | Ikuti `02-hostinger-deployment.md`: Node 22, `APP_ENV=staging`, URL + anon key staging, `SUPABASE_PRODUCTION_REF`, `NEXT_PUBLIC_SITE_URL`, **jangan isi `HOSTNAME`**. Tambahkan URL staging ke `ALLOWED_ORIGINS` fungsi staging. |
 | G4 | 17 alur uji di staging | ⛔ menunggu G2–G3 | — |
 | G5 | Semua fitur dimigrasikan | ⛔ lihat bagian 3 | — |
