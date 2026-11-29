@@ -38,8 +38,8 @@ test.describe("pengaturan akun", () => {
     await expect(f.getByText("Profil diperbarui.")).toBeVisible();
     const patch = (await calls(page)).filter((c) => c.fn === "rest_profiles_patch");
     expect(patch).toHaveLength(1);
-    expect(patch[0].args).toMatchObject({ id: "eq.00000000-0000-4000-8000-0000000000aa", body: { full_name: "Dewi Lestari", whatsapp: "+6281234567890" } });
-    expect(Object.keys(patch[0].args.body as object).sort()).toEqual(["full_name", "whatsapp"]);
+    expect(patch[0]!.args).toMatchObject({ id: "eq.00000000-0000-4000-8000-0000000000aa", body: { full_name: "Dewi Lestari", whatsapp: "+6281234567890" } });
+    expect(Object.keys(patch[0]!.args.body as object).sort()).toEqual(["full_name", "whatsapp"]);
   });
 
   test("ganti sandi dari browser: validasi, sandi sama ditolak, berhasil", async ({ page }) => {
