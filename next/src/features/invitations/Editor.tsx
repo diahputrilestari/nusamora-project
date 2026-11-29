@@ -16,7 +16,7 @@ import { PhotoError, removePhoto, uploadPhoto } from "./upload";
 type Inv = { id: string; title: string; category: Category; slug: string; status: string; moderation: string };
 type Props = {
   inv: Inv; pkg: Package; initial: Content; initialDate: string; caps: Caps; userId: string;
-  galleryMax: number; uploadMaxMb: number; templateName: string; siteHost: string; paymentHref: string;
+  galleryMax: number; uploadMaxMb: number; templateName: string; siteHost: string; paymentHref: string; previewHref: string;
 };
 type Save = { k: "ok"; at?: string } | { k: "dirty" } | { k: "busy" } | { k: "err"; e: SaveError };
 
@@ -57,7 +57,7 @@ function Switch({ label, desc, checked, onChange, disabled }: { label: string; d
  * Editor undangan (bagian umum semua paket + desain Essential 2D). Simpan otomatis lewat Server Action
  * save_invitation; validasi akhir (kunci paket, opsi template, URL foto milik pengguna) di database.
  */
-export function Editor({ inv, pkg, initial, initialDate, caps, userId, galleryMax, uploadMaxMb, templateName, siteHost, paymentHref }: Props) {
+export function Editor({ inv, pkg, initial, initialDate, caps, userId, galleryMax, uploadMaxMb, templateName, siteHost, paymentHref, previewHref }: Props) {
   const t = useTranslations("editor");
   const [c, setC] = useState<Content>(initial);
   const [date, setDate] = useState(initialDate);
@@ -160,9 +160,13 @@ export function Editor({ inv, pkg, initial, initialDate, caps, userId, galleryMa
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="text-3xl font-bold text-royal" data-testid="editor-title">{titleOf(inv.category, c.names, inv.title)}</h1>
-        <p className="mt-1 text-muted-purple">{t("lead")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-royal" data-testid="editor-title">{titleOf(inv.category, c.names, inv.title)}</h1>
+          <p className="mt-1 text-muted-purple">{t("lead")}</p>
+        </div>
+        {/* simpan dulu agar pratinjau memuat versi terbaru */}
+        <a href={previewHref} target="_blank" rel="noopener" onClick={() => { void flush(); }} data-testid="editor-preview" className="inline-flex rounded-full border border-deep px-5 py-2.5 text-sm font-semibold text-deep">{t("previewLink")}</a>
       </div>
       {pendingPay ? <Alert tone="warning" title={t("banner.pendingTitle")}>{t("banner.pending")} <a href={paymentHref} className="font-semibold underline">{t("banner.toPayment")}</a></Alert> : null}
       {inv.status === "aktif" ? <Alert tone="success" title={t("banner.activeTitle")}>{t("banner.active", { url: `${siteHost}/${inv.slug}` })}</Alert> : null}

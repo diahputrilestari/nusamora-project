@@ -84,7 +84,7 @@ http.createServer((req, res) => {
     const want = (u.searchParams.get("slug") ?? "").replace(/^eq\./, "");
     return json(res, 200, [
       { slug: "joglo-klasik", name: "Joglo Klasik", description: "Tema jawa", thumbnail_url: "/assets/img/og-nusamora.png", package_type: "essential", categories: ["wedding"], sort: 1 },
-      { slug: "bali-royal", name: "Bali Royal", description: "3D Bali", thumbnail_url: "https://evil.example/thumb.png", package_type: "signature", categories: ["wedding"], sort: 2 },
+      { slug: "bali-royal", name: "Bali Royal", description: "3D Bali", thumbnail_url: "https://evil.example/thumb.png", package_type: "signature", categories: ["wedding"], sort: 2, theme_key: "bali-royal", preview_url: "/assets-signature/invite/bali-royal/" },
     ].filter((t) => !want || t.slug === want).map((t) => (t.slug === "joglo-klasik"
       ? { ...t, categories: ["wedding", "engagement", "seminar"], capabilities: { palettes: [{ id: "sage", name: "Sage" }, { id: "gold", name: "Emas" }], fonts: ["classic", "modern"] } } : t)));
   }
@@ -113,6 +113,8 @@ http.createServer((req, res) => {
       let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
       const fn = u.pathname.slice(14);
       calls.push({ fn: `fn_${fn}`, args: b, auth: authed(req), origin: req.headers["origin"] ?? null });
+      // kiriman tamu mesin undangan 2D: publik (kunci anon), validasi + batas laju di Edge Function sungguhan
+      if (fn === "guest-submit") return json(res, 200, b.action === "rsvp" ? { ok: true, code: "ABCD-EFGH-JKLM-NPQR-STUV" } : b.action === "wish" ? { ok: true, wish: { id: "w1", name: b.name, message: b.message, attendance: b.attendance ?? null, created_at: "2026-11-30T00:00:00Z" } } : { ok: false, error: "aksi_tidak_dikenal" });
       if (!authed(req)) return json(res, 401, { error: "unauthorized" });
       if (fn === "midtrans-sync") return json(res, 200, { ok: true, status: "pending" });
       if (fn !== "midtrans-checkout") return json(res, 404, { error: "tidak_ada" });
@@ -155,6 +157,7 @@ http.createServer((req, res) => {
         ? json(res, 200, { slug: a.p_slug, title: "Cara memulai", excerpt: "Ringkas", body: "## Langkah\n\nPilih [paket](/paket) lalu [klik](javascript:window.__xss=1).\n\n<script>window.__xss=1</script>\n\n- satu\n- dua", image_url: "", seo_title: "", seo_description: "", canonical_url: "", og_image_url: "", noindex: false, published_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-02T00:00:00Z", alternates: [{ lang: a.p_lang === "en" ? "id" : "en", slug: a.p_lang === "en" ? "cara-memulai" : "how-to-start" }] })
         : json(res, 200, null);
       case "get_public_invitation": return json(res, 200, INV[a.p_slug] ?? { error: "tidak_tersedia" });
+      case "list_wishes": return json(res, 200, { total: 0, items: [] });
       case "guest_open": return json(res, 200, a.p_token === A ? { name: "Budi" } : null);
       case "guest_rsvp": return a.p_token === A ? json(res, 200, true) : json(res, 200, false);
       case "guest_wish": return a.p_token === A ? (/LIMIT/.test(a.p_message || "") ? json(res, 400, { message: "terlalu_banyak_permintaan" }) : json(res, 200, true)) : json(res, 200, false);

@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { legacyCsp } from "./src/lib/routing/legacy-static";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -21,8 +22,18 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // Alamat folder build 3D (/assets-signature/invite/<tema>/) wajib bergaris miring karena path relatifnya;
+  // pengalihan garis miring untuk halaman aplikasi dilakukan di middleware.
+  skipTrailingSlashRedirect: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const legacyHeaders = [{ key: process.env.CSP_MODE === "enforce" ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", value: legacyCsp() }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Berkas statis vanilla (HTML bingkai pratinjau, build 3D, live) tidak melewati middleware; beri CSP-nya sendiri.
+      { source: "/assets/:path*", headers: legacyHeaders },
+      { source: "/assets-signature/:path*", headers: legacyHeaders },
+      { source: "/live/:path*", headers: legacyHeaders },
+    ];
   },
   /**
    * Redirect URL lama (/paket -> /id/pricing, dst.) SENGAJA belum diaktifkan: ditambahkan per tahap, tepat saat halaman

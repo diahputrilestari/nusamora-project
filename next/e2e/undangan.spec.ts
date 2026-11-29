@@ -1,42 +1,62 @@
 import { expect, test, type Page } from "@playwright/test";
 
+/**
+ * Undangan publik /<slug> = mesin undangan 2D vanilla (assets/invite/core) yang disajikan Next, plus pratinjau draft
+ * (/preview?id=) dan halaman statis vanilla (build 3D, live). Supabase = tiruan e2e/mock-supabase.mjs.
+ */
 const MOCK = "http://127.0.0.1:54399";
-const A = "a".repeat(32), B = "b".repeat(32);
-type Call = { fn: string; args: Record<string, unknown>; apikey: string | null };
+type Call = { fn: string; args: Record<string, unknown>; apikey?: string | null; auth?: boolean };
 const calls = async (page: Page): Promise<Call[]> => (await page.request.get(`${MOCK}/__calls`)).json();
 const reset = (page: Page) => page.request.post(`${MOCK}/__reset`);
+const ID_DRAFT = "11111111-1111-4111-8111-111111111111", ID_SIG = "33333333-3333-4333-8333-333333333333";
+const login = async (page: Page) => {
+  await page.goto("/login");
+  const f = page.getByTestId("login-form");
+  await f.getByLabel("Email").fill("pelanggan@uji.test");
+  await f.getByLabel("Kata sandi").fill("rahasia-panjang-1");
+  await f.getByRole("button", { name: "Masuk" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+};
 
 test.beforeEach(async ({ page }) => { await reset(page); });
 
-test.describe("halaman undangan publik /[slug]", () => {
-  test("undangan aktif tampil; tanpa token tidak ada panel tamu dan tidak ada panggilan guest_*", async ({ page }) => {
+test.describe("undangan publik /[slug] (mesin 2D)", () => {
+  test("undangan aktif dirender mesin tema: nama, tanggal, tidak diindeks, tanpa referrer", async ({ page }) => {
     const res = await page.goto("/uji-undangan");
     expect(res?.status()).toBe(200);
-    await expect(page.getByTestId("undangan-judul")).toHaveText("Dewi & Raka");
-    await expect(page.getByText("Gedung Serbaguna")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Buka peta" })).toHaveAttribute("href", /^https:\/\/maps\.google\.com/);
-    await expect(page.getByTestId("tamu-panel")).toHaveCount(0);
-    await page.waitForTimeout(500);
-    expect((await calls(page)).filter((c) => c.fn.startsWith("guest_"))).toEqual([]);
-  });
-
-  test("tidak diindeks mesin pencari dan tidak membocorkan referrer", async ({ page }) => {
-    await page.goto("/uji-undangan");
+    expect(res?.headers()["x-robots-tag"]).toContain("noindex");
+    await expect(page.locator("#cv-nm")).toContainText("Dewi");
+    await expect(page.locator("#cv-nm")).toContainText("Raka");
+    await expect(page.locator(".cv-mode")).toHaveCount(0); // mode live, bukan pratinjau
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+    await expect(page).toHaveTitle(/Dewi & Raka/);
+    const c = await calls(page);
+    expect(c.filter((x) => x.fn === "get_public_invitation").every((x) => x.apikey === "anon-e2e")).toBe(true);
   });
 
-  test("URL lama /<slug>?t= dilayani langsung tanpa redirect; /id/<slug> dialihkan ke bentuk tanpa awalan", async ({ page }) => {
-    const redirects: string[] = []; page.on("response", (r) => { if (r.status() >= 300 && r.status() < 400) redirects.push(r.url()); });
-    const res = await page.goto(`/uji-undangan?t=${A}`);
-    expect(res?.status()).toBe(200); expect(redirects).toEqual([]);
-    await expect(page).toHaveURL(new RegExp(`/uji-undangan\\?t=${A}$`));
-    await page.goto(`/id/uji-undangan?t=${A}`);
-    await expect(page).toHaveURL(new RegExp(`:3000/uji-undangan\\?t=${A}$`));
-    await expect(page.getByTestId("tamu-sapaan")).toHaveText("Halo, Budi");
+  test("semua skrip bernonce, CSP tanpa 'unsafe-inline' untuk skrip, config dari env build (bukan project production)", async ({ page }) => {
+    const res = await page.goto("/uji-undangan");
+    const csp = res?.headers()["content-security-policy-report-only"] ?? res?.headers()["content-security-policy"] ?? "";
+    const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    const scripts = await page.locator("script[src]").evaluateAll((els) => els.map((e) => ({ src: e.getAttribute("src"), nonce: (e as HTMLScriptElement).nonce })));
+    expect(scripts.map((s) => s.src)).toEqual(expect.arrayContaining(["/assets/config.js", expect.stringMatching(/^\/assets\/invite\/core\/boot\.js/)]));
+    expect(scripts.every((s) => s.nonce === nonce)).toBe(true);
+    const cfg = await (await page.request.get("/assets/config.js")).text();
+    expect(cfg).toContain("http://127.0.0.1:54399");
+    expect(cfg).not.toMatch(/ixzmogwaaajkyltcnwaf|service_role|sb_secret_/);
   });
 
-  test("slug tidak dikenal -> 404 seragam; slug berformat buruk tidak sampai ke server", async ({ page }) => {
+  test("?to= mengisi nama tamu; /id/<slug> dialihkan ke bentuk tanpa awalan", async ({ page }) => {
+    await page.goto("/uji-undangan?to=Budi%20Santoso");
+    await expect(page.locator(".cv-to b")).toHaveText("Budi Santoso");
+    await page.goto("/id/uji-undangan?to=Budi");
+    await expect(page).toHaveURL(/:3000\/uji-undangan\?to=Budi$/);
+  });
+
+  test("slug tidak dikenal -> 404 sungguhan; slug berformat buruk tidak sampai ke server", async ({ page }) => {
     const r1 = await page.goto("/tidak-ada-undangan");
     expect(r1?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Halaman tidak ditemukan");
@@ -47,78 +67,96 @@ test.describe("halaman undangan publik /[slug]", () => {
     expect(slugs.some((s) => String(s).includes("ADMIN"))).toBe(false);
   });
 
-  test("konten berbahaya dirender sebagai teks; tautan/gambar non-https dibuang", async ({ page }) => {
+  test("konten berbahaya dirender sebagai teks di judul halaman dan sampul; foto/tautan non-https dibuang", async ({ page }) => {
     await page.goto("/xss-undangan");
-    await expect(page.getByTestId("undangan-judul")).toContainText("<img src=x onerror=window.__xss=1>");
+    await expect(page.locator("#cv-nm")).toContainText("<img src=x onerror=window.__xss=1>");
+    expect(await page.title()).toContain("<img src=x");
+    await page.waitForTimeout(300);
     expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
-    await expect(page.locator("article img")).toHaveCount(0);
-    await expect(page.locator('article a[href^="javascript:"]')).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Buka peta" })).toHaveCount(0);
+    await expect(page.locator('img[src^="javascript:"], a[href^="javascript:"]')).toHaveCount(0);
+    await page.goto("/foto-asing");
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+    await expect(page.locator('img[src*="evil.example"]')).toHaveCount(0);
   });
 
-  test("fitur RSVP/buku tamu dimatikan di editor -> formulir tidak ada", async ({ page }) => {
-    await page.goto(`/tanpa-fitur?t=${A}`);
-    await expect(page.getByTestId("tamu-sapaan")).toHaveText("Halo, Budi");
-    await expect(page.getByRole("heading", { name: "Konfirmasi Kehadiran" })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Ucapan & Doa" })).toHaveCount(0);
+  test("RSVP lewat Edge Function guest-submit dengan kunci anon", async ({ page }) => {
+    await page.goto("/uji-undangan?to=Budi");
+    await page.locator("#open-btn").click();
+    const f = page.locator("#rsvp-f");
+    await expect(f.locator('input[name="name"]')).toHaveValue("Budi");
+    await f.locator('textarea[name="note"]').fill("Insyaallah hadir");
+    await f.getByRole("button", { name: "Kirim Konfirmasi" }).click();
+    await expect.poll(async () => (await calls(page)).filter((c) => c.fn === "fn_guest-submit").length).toBe(1);
+    const g = (await calls(page)).find((c) => c.fn === "fn_guest-submit")!;
+    expect(g.args).toMatchObject({ action: "rsvp", slug: "uji-undangan", name: "Budi", attendance: "hadir", note: "Insyaallah hadir" });
+    expect(g.auth).toBe(false);
   });
 });
 
-test.describe("panel tamu (?t=)", () => {
-  test("token sah: sapaan, guest_open sekali, RSVP dan ucapan terkirim dengan parameter benar, hanya kunci anon", async ({ page }) => {
-    await page.goto(`/uji-undangan?t=${A}`);
-    await expect(page.getByTestId("tamu-sapaan")).toHaveText("Halo, Budi");
-    await page.getByLabel("Jumlah tamu yang hadir").selectOption("4");
-    await page.getByLabel("Pesan (opsional)").fill("Insyaallah hadir");
-    await page.getByRole("button", { name: "Kirim Konfirmasi" }).click();
-    await expect(page.getByText("konfirmasi Anda sudah kami terima")).toBeVisible();
-    await page.getByLabel("Tulis ucapan").fill("Selamat <b>ya</b>");
-    await page.getByRole("button", { name: "Kirim Ucapan" }).click();
-    await expect(page.getByText("Terima kasih atas ucapan Anda.")).toBeVisible();
-    await expect(page.getByLabel("Tulis ucapan")).toHaveValue("");
-    const g = (await calls(page)).filter((c) => c.fn.startsWith("guest_"));
-    expect(g.filter((c) => c.fn === "guest_open")).toHaveLength(1);
-    expect(g.find((c) => c.fn === "guest_rsvp")?.args).toEqual({ p_token: A, p_status: "hadir", p_pax: 4, p_message: "Insyaallah hadir" });
-    expect(g.find((c) => c.fn === "guest_wish")?.args).toEqual({ p_token: A, p_message: "Selamat <b>ya</b>" });
-    expect(g.every((c) => c.apikey === "anon-e2e")).toBe(true);
+test.describe("pratinjau draft /preview", () => {
+  test("wajib masuk (server)", async ({ page }) => {
+    await page.goto(`/preview?id=${ID_DRAFT}`);
+    await expect(page).toHaveURL(/\/login\?next=%2Fpreview%3Fid%3D11111111/);
   });
 
-  test("status bukan hadir: jumlah tamu disembunyikan dan dikirim 1", async ({ page }) => {
-    await page.goto(`/uji-undangan?t=${A}`);
-    await page.getByLabel("Tidak bisa hadir").check();
-    await expect(page.getByLabel("Jumlah tamu yang hadir")).toHaveCount(0);
-    await page.getByRole("button", { name: "Kirim Konfirmasi" }).click();
-    await expect(page.getByText("konfirmasi Anda sudah kami terima")).toBeVisible();
-    expect((await calls(page)).find((c) => c.fn === "guest_rsvp")?.args).toMatchObject({ p_status: "tidak_hadir", p_pax: 1 });
+  test("pemilik melihat draft di bingkai: data dibaca dengan sesi pemilik (RLS), mode pratinjau", async ({ page }) => {
+    await login(page);
+    await reset(page);
+    const res = await page.goto(`/preview?id=${ID_DRAFT}`);
+    expect(res?.status()).toBe(200);
+    await expect(page.getByTestId("preview-title")).toHaveText("Undangan Wedding");
+    const frame = page.frameLocator('[data-testid="preview-frame"]');
+    await expect(frame.locator(".cv-mode")).toContainText("pratinjau");
+    const rest = (await calls(page)).filter((c) => c.fn === "rest_invitations" && (c.args as Record<string, string>).id === `eq.${ID_DRAFT}`);
+    expect(rest.some((c) => c.auth === true)).toBe(true);
+    await page.getByRole("button", { name: "Desktop" }).click();
+    await expect(page.getByTestId("preview-frame")).toHaveClass(/w-full/);
   });
 
-  test("token tidak dikenal server: pesan jelas, tanpa formulir", async ({ page }) => {
-    await page.goto(`/uji-undangan?t=${B}`);
-    await expect(page.getByTestId("tamu-tidak-berlaku")).toBeVisible();
-    await expect(page.getByTestId("tamu-panel")).toHaveCount(0);
+  test("undangan orang lain -> 404; id tidak sah -> 404", async ({ page }) => {
+    await login(page);
+    expect((await page.goto("/preview?id=99999999-9999-4999-8999-999999999999"))?.status()).toBe(404);
+    expect((await page.goto("/preview?id=bukan-uuid"))?.status()).toBe(404);
   });
 
-  test("token berformat salah: tidak ada panggilan ke server sama sekali", async ({ page }) => {
-    await page.goto("/uji-undangan?t=ngawur");
-    await page.waitForTimeout(500);
-    await expect(page.getByTestId("tamu-panel")).toHaveCount(0);
-    expect((await calls(page)).filter((c) => c.fn.startsWith("guest_"))).toEqual([]);
+  test("paket Signature: bingkai dialihkan mesin ke build 3D tema template", async ({ page }) => {
+    await login(page);
+    await page.goto(`/preview?id=${ID_SIG}`);
+    await expect.poll(() => page.frames().some((x) => /\/assets-signature\/invite\/bali-royal\/\?.*preview=33333333/.test(x.url())), { timeout: 15_000 }).toBe(true);
   });
 
-  test("ucapan kosong ditolak di klien; batas laju dari server tampil ramah", async ({ page }) => {
-    await page.goto(`/uji-undangan?t=${A}`);
-    await page.getByRole("button", { name: "Kirim Ucapan" }).click();
-    await expect(page.getByText("Tulis ucapan Anda dulu.")).toBeVisible();
-    expect((await calls(page)).filter((c) => c.fn === "guest_wish")).toHaveLength(0);
-    await page.getByLabel("Tulis ucapan").fill("LIMIT");
-    await page.getByRole("button", { name: "Kirim Ucapan" }).click();
-    await expect(page.getByText("Terlalu banyak percobaan")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Kirim Ucapan" })).toBeEnabled();
+  test("editor punya tautan pratinjau", async ({ page }) => {
+    await login(page);
+    await page.goto(`/editor?id=${ID_DRAFT}`);
+    await expect(page.getByTestId("editor-preview")).toHaveAttribute("href", `/preview?id=${ID_DRAFT}`);
+  });
+});
+
+test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
+  test("folder build 3D: tanpa garis miring dialihkan, dengan garis miring dilayani + CSP halaman vanilla", async ({ page }) => {
+    const r = await page.request.get("/assets-signature/invite/keraton-jawa", { maxRedirects: 0 });
+    expect(r.status()).toBe(308);
+    expect(r.headers()["location"]).toBe("/assets-signature/invite/keraton-jawa/");
+    const ok = await page.request.get("/assets-signature/invite/keraton-jawa/?demo=1");
+    expect(ok.status()).toBe(200);
+    expect(await ok.text()).toContain('type="importmap"');
+    expect(ok.headers()["content-security-policy-report-only"] ?? ok.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
+    expect((await page.request.get("/assets-signature/invite/index?demo=1&theme=bali-royal")).status()).toBe(200);
+    expect((await page.request.get("/assets/vendor/three@0.169.0/build/three.module.js")).status()).toBe(200);
   });
 
-  test("bahasa Inggris", async ({ page }) => {
-    await page.goto(`/en/uji-undangan?t=${A}`);
-    await expect(page.getByTestId("tamu-sapaan")).toHaveText("Hello, Budi");
-    await expect(page.getByRole("heading", { name: "RSVP" })).toBeVisible();
+  test("venue live, tema 2D, dan path tak dikenal", async ({ page }) => {
+    expect((await page.request.get("/live", { maxRedirects: 0 })).status()).toBe(308);
+    expect((await page.request.get("/live/")).status()).toBe(200);
+    expect((await page.request.get("/assets/invite/themes/index.json")).status()).toBe(200);
+    expect((await page.request.get("/assets-signature/invite/tema-palsu/")).status()).toBe(404);
+    expect((await page.request.get("/assets/tidak-ada")).status()).toBe(404);
+    expect((await page.request.get("/assets/invite/themes/README.md")).status()).toBe(404);
+  });
+
+  test("garis miring akhir halaman aplikasi dibuang (308, Location relatif)", async ({ page }) => {
+    const r = await page.request.get("/paket/?a=1", { maxRedirects: 0 });
+    expect(r.status()).toBe(308);
+    expect(r.headers()["location"]).toBe("/paket?a=1");
   });
 });

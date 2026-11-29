@@ -25,6 +25,7 @@ export const PATHNAMES = {
   "/reset-password": { id: "/atur-password", en: "/reset-password" },
   "/create": { id: "/buat", en: "/create" },
   "/editor": "/editor",
+  "/preview": "/preview",
   "/payment": { id: "/pembayaran", en: "/payment" },
   "/pricing": { id: "/paket", en: "/pricing" },
   "/templates": { id: "/template", en: "/templates" },

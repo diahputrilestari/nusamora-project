@@ -36,7 +36,7 @@
   /* sesi pemilik (dibuat supabase-js di dashboard) untuk mode pratinjau draft */
   function ownerToken() {
     try {
-      var ref = (BASE.match(/^https:\/\/([^.]+)\./) || [])[1]; if (!ref) return "";
+      var ref = (BASE.match(/^https?:\/\/([^.\/:]+)/) || [])[1]; if (!ref) return "";
       var s = JSON.parse(localStorage.getItem("sb-" + ref + "-auth-token") || "null");
       if (s && s.currentSession) s = s.currentSession;
       return s && s.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now()) ? s.access_token : "";

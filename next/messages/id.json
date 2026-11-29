@@ -426,7 +426,8 @@
       "title": "Paket undangan belum ditentukan",
       "body": "Undangan ini dibuat dengan versi lama. Buat undangan baru melalui Pilih Paket.",
       "cta": "Pilih paket"
-    }
+    },
+    "previewLink": "Pratinjau"
   },
   "payment": {
     "title": "Status pembayaran",
@@ -498,5 +499,17 @@
       "captcha": "Verifikasi keamanan gagal.",
       "failed": "Kata sandi gagal disimpan. Minta tautan baru lalu coba lagi."
     }
+  },
+  "preview": {
+    "label": "Pratinjau",
+    "draftNote": "Tampilan dari versi terakhir yang tersimpan. Belum bisa dibuka tamu sebelum undangan aktif.",
+    "liveNote": "Undangan sudah aktif dan bisa dibuka tamu.",
+    "toEditor": "Kembali ke editor",
+    "openLive": "Buka undangan",
+    "device": "Ukuran layar",
+    "mobile": "Ponsel",
+    "desktop": "Desktop",
+    "reload": "Muat ulang",
+    "frameTitle": "Pratinjau undangan"
   }
 }

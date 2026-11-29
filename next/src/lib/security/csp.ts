@@ -24,12 +24,14 @@ export function buildCsp(nonce: string): string {
     // nonce + strict-dynamic: skrip Next yang bernonce boleh memuat skrip turunannya; tanpa 'unsafe-inline' untuk skrip.
     "script-src": `'self' 'nonce-${nonce}' 'strict-dynamic' ${midtrans} ${turnstile}${isDev ? " 'unsafe-eval'" : ""}`,
     // Next/Tailwind menyisipkan style inline; style-src dibiarkan 'unsafe-inline' (risiko rendah dibanding skrip).
-    "style-src": "'self' 'unsafe-inline'",
-    "font-src": "'self' data:", // next/font menyajikan font dari origin sendiri
+    // Google Fonts hanya untuk mesin undangan 2D (/<slug>) yang memuat font sesuai tema; aplikasi memakai next/font.
+    "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src": "'self' data: https://fonts.gstatic.com",
     "img-src": "'self' data: blob: https:",
     "media-src": "'self' data: blob: https:",
     "connect-src": `'self' ${supabase} https://api.midtrans.com https://api.sandbox.midtrans.com ${turnstile}`,
-    "frame-src": `${midtrans} ${turnstile}`,
+    // 'self': bingkai pratinjau draft (/assets/invite/frame.html); peta/video: sematan di undangan.
+    "frame-src": `'self' ${midtrans} ${turnstile} https://maps.google.com https://www.google.com https://www.youtube-nocookie.com`,
     "frame-ancestors": "'self'",
     "base-uri": "'self'",
     "form-action": "'self'",

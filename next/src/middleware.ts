@@ -4,6 +4,7 @@ import { routing } from "./i18n/routing";
 import { updateSession } from "./lib/supabase/middleware";
 import { buildCsp, cspHeaderName, makeNonce } from "./lib/security/csp";
 import { OK_PATH } from "./lib/routing/routes";
+import { legacyCsp, legacyStatic } from "./lib/routing/legacy-static";
 
 const intl = createMiddleware(routing);
 
@@ -50,6 +51,19 @@ function alignHost(response: NextResponse, request: NextRequest) {
 export default async function middleware(request: NextRequest) {
   // Karakter khusus di alamat (%27, |, ^, dst.) membuat Next 15 + next-intl macet pada proxy internal; ditolak lebih awal.
   if (!OK_PATH.test(request.nextUrl.pathname)) return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  const path = request.nextUrl.pathname, search = request.nextUrl.search;
+  // Halaman statis vanilla (build 3D, venue live) disajikan dari public/; lihat lib/routing/legacy-static.ts.
+  const legacy = legacyStatic(path);
+  if (legacy) {
+    if (legacy.type === "notfound") return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (legacy.type === "redirect") return new NextResponse(null, { status: 308, headers: { Location: legacy.to + search } });
+    const r = NextResponse.rewrite(new URL(legacy.to + search, request.nextUrl));
+    r.headers.set(cspHeaderName(), legacyCsp());
+    return r;
+  }
+  // skipTrailingSlashRedirect aktif (alamat folder build 3D wajib bergaris miring), jadi garis miring akhir halaman
+  // aplikasi dibuang di sini, setara perilaku bawaan Next. Location relatif agar tidak mengarah ke host internal.
+  if (path.length > 1 && path.endsWith("/")) return new NextResponse(null, { status: 308, headers: { Location: (path.replace(/\/+$/, "") || "/") + search } });
   const nonce = makeNonce(), csp = buildCsp(nonce);
   const response = intl(request);
   alignHost(response, request);

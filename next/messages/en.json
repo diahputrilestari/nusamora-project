@@ -426,7 +426,8 @@
       "title": "Invitation package not set",
       "body": "This invitation was created with an older version. Create a new invitation from Packages.",
       "cta": "Choose a package"
-    }
+    },
+    "previewLink": "Preview"
   },
   "payment": {
     "title": "Payment status",
@@ -498,5 +499,17 @@
       "captcha": "Security check failed.",
       "failed": "Could not save the password. Request a new link and try again."
     }
+  },
+  "preview": {
+    "label": "Preview",
+    "draftNote": "Showing the last saved version. Guests cannot open it until the invitation is active.",
+    "liveNote": "This invitation is live and open to guests.",
+    "toEditor": "Back to editor",
+    "openLive": "Open invitation",
+    "device": "Screen size",
+    "mobile": "Mobile",
+    "desktop": "Desktop",
+    "reload": "Reload",
+    "frameTitle": "Invitation preview"
   }
 }

@@ -44,6 +44,7 @@ export default async function EditorPage({ params, searchParams }: Props) {
       pkg={inv.packageType} initial={fullContent(inv.packageType, caps, inv.content)} initialDate={inv.eventDate} caps={caps}
       userId={user.id} galleryMax={Math.min(40, plan?.galleryLimit ?? 12)} uploadMaxMb={plan?.uploadMaxMb ?? 3}
       templateName={tpl?.name ?? inv.templateId} siteHost={siteHost} paymentHref={order ? `${hrefFor("/payment", locale)}?order_id=${order}` : hrefFor("/dashboard", locale)}
+      previewHref={`${hrefFor("/preview", locale)}?id=${inv.id}`}
     />
   );
 }
