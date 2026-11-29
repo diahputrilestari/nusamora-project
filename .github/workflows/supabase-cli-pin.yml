@@ -26,6 +26,7 @@ jobs:
           import glob, sys, yaml
           pins = {}
           for p in sorted(glob.glob(".github/workflows/*.yml")):
+              if p.endswith("supabase-cli-pin.yml"): continue  # berisi uji negatif yang sengaja salah
               for job in (yaml.safe_load(open(p)).get("jobs") or {}).values():
                   for st in job.get("steps") or []:
                       if st.get("uses") == "./.github/actions/setup-supabase-cli":
