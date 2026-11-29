@@ -15,8 +15,10 @@ grant select, insert, update, delete on public.app_settings to authenticated;   
 
 insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'gl.super@uji.local'), ('22222222-2222-4222-8222-222222222222', 'gl.ops@uji.local'), ('33333333-3333-4333-8333-333333333333', 'gl.cust@uji.local');
 insert into public.admin_roles (key, label) values ('ops_uji', 'Ops Uji') on conflict do nothing;
-insert into public.role_permissions (role, permission) values ('ops_uji', 'settings.write'), ('ops_uji', 'settings.read') on conflict do nothing;
-insert into public.admin_users (user_id, role) values ('11111111-1111-4111-8111-111111111111', 'super_admin'), ('22222222-2222-4222-8222-222222222222', 'ops_uji');
+insert into public.role_permissions (role, permission) values ('ops_uji', 'settings.write'), ('ops_uji', 'settings.read'), ('ops_uji', 'settings.delete') on conflict do nothing;
+-- Admin uji = admin sungguhan yang sudah menyetujui MFA & kebijakan sandi: lulus RLS has_perm/mfa_ok walau staging mewajibkan
+-- admin_mfa_required/admin_password_policy_required. Dengan begitu penolakan di bawah dibuktikan berasal dari pemicu payment_live_since.
+insert into public.admin_users (user_id, role, mfa_approved_at, password_policy_at) values ('11111111-1111-4111-8111-111111111111', 'super_admin', now(), now()), ('22222222-2222-4222-8222-222222222222', 'ops_uji', now(), now());
 delete from public.app_settings where key = 'payment_live_since';
 
 select pg_temp.ok('A1 payment_live_since adalah kunci dikenal', public.app_setting_known('payment_live_since'));
@@ -30,21 +32,21 @@ select pg_temp.ok('B1 sebelum go-live invoice ditandai sandbox', (select is_sand
 do $$ begin
   perform pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal2');
   begin insert into public.app_settings (key, value) values ('payment_live_since', to_jsonb(now()::text)); raise exception 'LOLOS';
-  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: C1 admin non-super dengan settings.write bisa mengisi'; end if; end;
+  exception when others then if sqlerrm <> 'payment_live_since_tidak_berwenang' then raise exception 'GAGAL: C1 admin non-super (settings.write) tidak ditolak pemicu: %', sqlerrm; end if; end;
   reset role;
 end $$;
 select pg_temp.ok('C1 admin biasa (settings.write, aal2) ditolak', true);
 do $$ begin
   perform pg_temp.as_user('11111111-1111-4111-8111-111111111111', 'aal1');
   begin perform public.admin_payment_go_live(); raise exception 'LOLOS';
-  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: C2 super admin tanpa MFA bisa go-live'; end if; end;
+  exception when others then if sqlerrm <> 'payment_live_since_tidak_berwenang' then raise exception 'GAGAL: C2 super admin aal1 tidak ditolak pemicu: %', sqlerrm; end if; end;
   reset role;
 end $$;
 select pg_temp.ok('C2 super admin tanpa MFA (aal1) ditolak', true);
 do $$ begin
   perform pg_temp.as_user('33333333-3333-4333-8333-333333333333', 'aal2');
   begin perform public.admin_payment_go_live(); raise exception 'LOLOS';
-  exception when others then if sqlerrm = 'LOLOS' then raise exception 'GAGAL: C3 pelanggan bisa go-live'; end if; end;
+  exception when others then if sqlerrm <> 'payment_live_since_tidak_berwenang' then raise exception 'GAGAL: C3 pelanggan tidak ditolak pemicu: %', sqlerrm; end if; end;
   reset role;
 end $$;
 select pg_temp.ok('C3 pelanggan ditolak', true);
@@ -81,8 +83,9 @@ select pg_temp.ok('F3 status go-live terbaca admin', (select v->>'live_since' is
 
 -- hapus kunci hanya oleh otoritas
 do $$ begin
-  perform pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal2');
-  delete from public.app_settings where key = 'payment_live_since';
+  perform pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'aal2');   -- punya settings.delete: lolos RLS, harus ditolak pemicu
+  begin delete from public.app_settings where key = 'payment_live_since'; raise exception 'LOLOS';
+  exception when others then if sqlerrm <> 'payment_live_since_tidak_berwenang' then raise exception 'GAGAL: G1 hapus tidak ditolak pemicu: %', sqlerrm; end if; end;
   reset role;
 end $$;
 select pg_temp.ok('G1 admin biasa tidak bisa menghapus payment_live_since', exists (select 1 from public.app_settings where key = 'payment_live_since'));
