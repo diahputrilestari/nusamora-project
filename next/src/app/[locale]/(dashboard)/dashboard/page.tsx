@@ -32,7 +32,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
           <Button type="submit" variant="outline" size="sm">{t("logout")}</Button>
         </form>
       </div>
-      <div><a href={hrefFor("/templates", locale)} className="inline-flex rounded-full bg-deep px-5 py-2.5 text-sm font-semibold text-white hover:bg-royal" data-testid="new-invitation">{td("newInvitation")}</a></div>
+      <div className="flex flex-wrap gap-3">
+        <a href={hrefFor("/templates", locale)} className="inline-flex rounded-full bg-deep px-5 py-2.5 text-sm font-semibold text-white hover:bg-royal" data-testid="new-invitation">{td("newInvitation")}</a>
+        <a href={hrefFor("/dashboard/account", locale)} className="inline-flex rounded-full border border-deep px-5 py-2.5 text-sm font-semibold text-deep" data-testid="account-link">{td("account")}</a>
+      </div>
       {data.error ? <Alert tone="warning">{t("emptyText")}</Alert> : null}
       <Card>
         <h2 className="text-xl font-bold text-royal">{td("invitations")}</h2>
@@ -47,6 +50,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
                     <td className="space-x-3 whitespace-nowrap">
                       {i.slug && i.status === "aktif" ? <a href={`/${i.slug}`} className="text-deep underline underline-offset-4" target="_blank" rel="noopener">{td("open")}</a> : null}
                       {["draft", "aktif", "menunggu_pembayaran"].includes(i.status) ? <a href={`${hrefFor("/editor", locale)}?id=${i.id}`} className="text-deep underline underline-offset-4">{td("edit")}</a> : null}
+                      {["draft", "aktif", "menunggu_pembayaran"].includes(i.status) ? <a href={`${hrefFor("/preview", locale)}?id=${i.id}`} className="text-deep underline underline-offset-4">{td("preview")}</a> : null}
+                      <a href={`${hrefFor("/dashboard/guests", locale)}?id=${i.id}`} className="text-deep underline underline-offset-4" data-testid="guests-link">{td("guests")}</a>
                       {data.pendingOrders[i.id] ? <a href={`${hrefFor("/payment", locale)}?order_id=${data.pendingOrders[i.id]}`} className="font-semibold text-deep underline underline-offset-4">{td("pay")}</a> : null}
                     </td>
                   </tr>

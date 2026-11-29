@@ -20,6 +20,8 @@ export const PATHNAMES = {
   "/login": "/login",
   "/register": "/register",
   "/dashboard": "/dashboard",
+  "/dashboard/account": { id: "/dashboard/akun", en: "/dashboard/account" },
+  "/dashboard/guests": { id: "/dashboard/tamu", en: "/dashboard/guests" },
   "/admin": "/admin",
   "/forgot-password": { id: "/lupa-password", en: "/forgot-password" },
   "/reset-password": { id: "/atur-password", en: "/reset-password" },

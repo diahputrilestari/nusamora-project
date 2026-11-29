@@ -29,6 +29,13 @@ const MY_INV = {
   [ID_SIG]: { id: ID_SIG, title: "Bali", category: "birthday", template_id: "bali-royal", package_type: "signature", slug: "ultah-bali", status: "draft", event_date: null, content: { names: { a: "Sinta" }, scene: { preset: "pura" }, camera: { speed: 3 } }, moderation: "none", expires_at: null, guest_count: 0 },
   [ID_INCOMPLETE]: { id: ID_INCOMPLETE, title: "Lengkap di klien", category: "seminar", template_id: "joglo-klasik", package_type: "essential", slug: "seminar-x", status: "draft", event_date: "2027-01-01", content: {}, moderation: "none", expires_at: null, guest_count: 0 },
 };
+// Manajemen tamu (undangan ID_DRAFT): state di memori, dipulihkan oleh /__reset.
+const G1 = "aaaaaaaa-0000-4000-8000-000000000001", W1 = "bbbbbbbb-0000-4000-8000-000000000001", W2 = "cccccccc-0000-4000-8000-000000000001";
+const freshGuests = () => [{ id: G1, invitation_id: ID_DRAFT, name: "Budi", phone: "+62812345678", token: A, sent_at: null, opened_at: "2026-11-29T01:00:00Z", open_count: 2, created_at: "2026-11-01T00:00:00Z", invitation_rsvps: { status: "hadir", pax: 2 } }];
+let GUESTS = freshGuests(), PROFILE = { full_name: "Pelanggan Uji", whatsapp: "+62811111111" };
+const PUB_RSVP = [{ invitation_id: ID_DRAFT, guest_name: "=cmd|'/c calc'!A1", attendance: "tidak", pax: 0, note: "Maaf", updated_at: "2026-11-28T00:00:00Z" }];
+const BOOK = [{ id: W1, invitation_id: ID_DRAFT, name: "Budi", message: "Selamat ya", visible: true, created_at: "2026-11-27T00:00:00Z" }];
+const PUB_WISH = [{ id: W2, invitation_id: ID_DRAFT, guest_name: "Ani", message: "<b>Bahagia</b> selalu", hidden: false, created_at: "2026-11-26T00:00:00Z" }];
 const PAY = {
   "NM-ORDER-2222": { order_id: "NM-ORDER-2222", status: "pending", amount: 71200, plan_id: "essential", plan_name: "Essential", duration_days: 90, redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/tok-pending", invoice_number: null, invitation: { id: ID_PEND, title: "Dewi & Raka", slug: "dewi-raka", status: "menunggu_pembayaran", expires_at: null } },
   "NM-PAID-0001": { order_id: "NM-PAID-0001", status: "paid", amount: 71200, plan_id: "essential", plan_name: "Essential", duration_days: 90, paid_at: "2026-11-20T03:00:00Z", redirect_url: "https://evil.example/x", invoice_number: "INV-2026-0001", invitation: { id: ID_DRAFT, title: "Uji", slug: "uji-undangan", status: "aktif", expires_at: "2027-02-18T00:00:00Z" } },
@@ -41,7 +48,7 @@ http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/__health") return json(res, 200, { ok: true });
   if (u.pathname === "/__calls") return json(res, 200, calls);
-  if (u.pathname === "/__reset") { calls.length = 0; return json(res, 200, { ok: true }); }
+  if (u.pathname === "/__reset") { calls.length = 0; GUESTS = freshGuests(); PROFILE = { full_name: "Pelanggan Uji", whatsapp: "+62811111111" }; return json(res, 200, { ok: true }); }
   if (u.pathname === "/auth/v1/token") {
     // login: selalu gagal (tidak ada pengguna di mock); email khusus memicu 429 untuk menguji pesan batas laju
     let raw = ""; req.on("data", (d) => (raw += d)); return req.on("end", () => {
@@ -94,6 +101,20 @@ http.createServer((req, res) => {
     const id = (u.searchParams.get("id") ?? "").replace(/^eq\./, "");
     return json(res, 200, id ? (MY_INV[id] ? [MY_INV[id]] : []) : Object.values(MY_INV));
   }
+  if (u.pathname === "/rest/v1/profiles") {
+    return readBody(req).then((raw) => {
+      calls.push({ fn: `rest_profiles_${req.method.toLowerCase()}`, args: { ...Object.fromEntries(u.searchParams), body: raw ? JSON.parse(raw) : null }, auth: authed(req) });
+      if (!authed(req)) return json(res, req.method === "GET" ? 200 : 401, req.method === "GET" ? [] : { message: "unauthorized" });
+      if (req.method === "PATCH") { if (u.searchParams.get("id") !== `eq.${UID}`) return json(res, 200, []); PROFILE = { ...PROFILE, ...JSON.parse(raw || "{}") }; res.writeHead(204, CORS); return res.end(); }
+      return json(res, 200, [PROFILE]);
+    });
+  }
+  {
+    const own = (rows) => rows.filter((r) => r.invitation_id === (u.searchParams.get("invitation_id") ?? "").replace(/^eq\./, ""));
+    const T = { "/rest/v1/invitation_guests": () => GUESTS, "/rest/v1/invitation_rsvps": () => GUESTS.filter((g) => g.invitation_rsvps).map((g) => ({ invitation_id: g.invitation_id, ...g.invitation_rsvps, message: "Siap", updated_at: "2026-11-29T00:00:00Z", invitation_guests: { name: g.name } })),
+      "/rest/v1/rsvps": () => PUB_RSVP, "/rest/v1/guestbook_entries": () => BOOK, "/rest/v1/wishes": () => PUB_WISH };
+    if (T[u.pathname]) { calls.push({ fn: `rest_${u.pathname.slice(9)}`, args: Object.fromEntries(u.searchParams), auth: authed(req) }); return json(res, 200, authed(req) ? own(T[u.pathname]()) : []); }
+  }
   if (u.pathname === "/rest/v1/invoices") { calls.push({ fn: "rest_invoices", args: Object.fromEntries(u.searchParams), auth: authed(req) }); return json(res, 200, []); }
   if (u.pathname === "/rest/v1/payments") {
     calls.push({ fn: "rest_payments", args: Object.fromEntries(u.searchParams), auth: authed(req) });
@@ -128,7 +149,7 @@ http.createServer((req, res) => {
     const m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(u.pathname); if (!m) return json(res, 404, { message: "tidak ada" });
     let a = {}; try { a = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
     calls.push({ fn: m[1], args: a, apikey: req.headers["apikey"] ?? null, auth: authed(req) });
-    const USER_ONLY = ["slug_available", "create_invitation", "set_invitation_theme", "save_invitation", "my_payment"];
+    const USER_ONLY = ["slug_available", "create_invitation", "set_invitation_theme", "save_invitation", "my_payment", "guest_stats", "guest_add", "guest_delete", "guest_mark_sent", "wish_set_visible", "set_wish_hidden", "wish_delete"];
     if (USER_ONLY.includes(m[1]) && !authed(req)) return json(res, 401, { code: "28000", message: "unauthorized" });
     switch (m[1]) {
       case "my_admin": return json(res, 200, null);
@@ -157,6 +178,17 @@ http.createServer((req, res) => {
         ? json(res, 200, { slug: a.p_slug, title: "Cara memulai", excerpt: "Ringkas", body: "## Langkah\n\nPilih [paket](/paket) lalu [klik](javascript:window.__xss=1).\n\n<script>window.__xss=1</script>\n\n- satu\n- dua", image_url: "", seo_title: "", seo_description: "", canonical_url: "", og_image_url: "", noindex: false, published_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-02T00:00:00Z", alternates: [{ lang: a.p_lang === "en" ? "id" : "en", slug: a.p_lang === "en" ? "cara-memulai" : "how-to-start" }] })
         : json(res, 200, null);
       case "get_public_invitation": return json(res, 200, INV[a.p_slug] ?? { error: "tidak_tersedia" });
+      case "guest_stats": return a.p_inv === ID_DRAFT ? json(res, 200, { total: GUESTS.length, terkirim: GUESTS.filter((g) => g.sent_at).length, dibuka: GUESTS.filter((g) => g.opened_at).length, rsvp: 1, hadir: 1, tidak_hadir: 0, ragu: 0, pax_hadir: 2, ucapan: 1 }) : json(res, 400, { code: "P0001", message: "bukan_pemilik" });
+      case "guest_add": {
+        if (a.p_inv !== ID_DRAFT) return json(res, 400, { code: "P0001", message: "bukan_pemilik" });
+        if (a.p_name === "LIMIT") return json(res, 400, { code: "P0001", message: "terlalu_banyak_permintaan" });
+        const id = `aaaaaaaa-0000-4000-8000-${String(GUESTS.length + 1).padStart(12, "0")}`;
+        GUESTS.push({ id, invitation_id: ID_DRAFT, name: a.p_name, phone: a.p_phone, token: String(GUESTS.length + 1).repeat(32).slice(0, 32).replace(/[^0-9a-f]/g, "c"), sent_at: null, opened_at: null, open_count: 0, created_at: new Date().toISOString(), invitation_rsvps: null });
+        return json(res, 200, id);
+      }
+      case "guest_delete": { const n = GUESTS.length; GUESTS = GUESTS.filter((g) => g.id !== a.p_guest); return n === GUESTS.length ? json(res, 400, { code: "P0001", message: "tidak_ditemukan" }) : json(res, 200, null); }
+      case "guest_mark_sent": { const g = GUESTS.find((x) => x.id === a.p_guest); if (!g) return json(res, 400, { code: "P0001", message: "tidak_ditemukan" }); g.sent_at = a.p_sent ? "2026-11-30T00:00:00Z" : null; return json(res, 200, null); }
+      case "wish_set_visible": case "set_wish_hidden": case "wish_delete": return json(res, 200, m[1] === "set_wish_hidden" ? true : null);
       case "list_wishes": return json(res, 200, { total: 0, items: [] });
       case "guest_open": return json(res, 200, a.p_token === A ? { name: "Budi" } : null);
       case "guest_rsvp": return a.p_token === A ? json(res, 200, true) : json(res, 200, false);

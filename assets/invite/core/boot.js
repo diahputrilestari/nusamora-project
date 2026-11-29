@@ -17,6 +17,12 @@
   NI.data.resolve().then(function (r) {
     /* Undangan Luxe (Live Guest): link pribadi tamu (?t=<token>) dibuka di venue 3D. */
     try { var tk = new URLSearchParams(location.search).get("t"); if (r.experience === "live" && tk && /^[0-9a-f]{32}$/.test(tk)) { location.replace("/live/?t=" + tk); return new Promise(function () {}); } } catch (e) {}
+    /* Tautan pribadi tamu (?t=<token>, dari Manajemen Tamu): catat "dibuka" lewat RPC guest_open. Tidak menunda render. */
+    try {
+      var gt = new URLSearchParams(location.search).get("t"), C = window.NM_CONFIG || {};
+      if (r.vm.mode === "live" && gt && /^[0-9a-f]{32}$/.test(gt) && C.SUPABASE_URL && C.SUPABASE_ANON_KEY)
+        fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/guest_open", { method: "POST", credentials: "omit", referrerPolicy: "no-referrer", headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_token: gt }) }).catch(function () {});
+    } catch (e) {}
     return NI.theme.load([r.vm.theme, r.template]).then(function (pack) {
       // demo: pakai data contoh yang sesuai kategori tema (mis. tema ulang tahun)
       var cats = pack.categories || [];

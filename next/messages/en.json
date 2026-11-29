@@ -178,7 +178,10 @@
     "open": "Open",
     "newInvitation": "Create a new invitation",
     "edit": "Edit",
-    "pay": "Pay"
+    "pay": "Pay",
+    "account": "Account settings",
+    "preview": "Preview",
+    "guests": "Guests"
   },
   "auth2": {
     "noAccount": "No account yet? Sign up"
@@ -511,5 +514,117 @@
     "desktop": "Desktop",
     "reload": "Reload",
     "frameTitle": "Invitation preview"
+  },
+  "account": {
+    "title": "Account settings",
+    "back": "Back to dashboard",
+    "profile": {
+      "title": "Profile",
+      "email": "Email",
+      "name": "Full name",
+      "whatsapp": "WhatsApp number (optional)",
+      "save": "Save changes",
+      "saving": "Saving...",
+      "saved": "Profile updated.",
+      "errors": {
+        "name": "Enter your full name (2-100 characters).",
+        "whatsapp": "Invalid WhatsApp number, e.g. 081234567890.",
+        "auth": "Session expired. Please sign in again.",
+        "failed": "Could not save. Try again."
+      }
+    },
+    "password": {
+      "title": "Change password",
+      "new": "New password",
+      "confirm": "Repeat new password",
+      "hint": "At least {min} characters.",
+      "save": "Update password",
+      "saving": "Processing...",
+      "saved": "Password updated.",
+      "errors": {
+        "password": "Password must be at least {min} characters.",
+        "mismatch": "The passwords do not match.",
+        "same_password": "The new password must differ from the old one.",
+        "weak_password": "Password is too weak. Use a longer combination.",
+        "reauth": "For security, sign out and sign in again before changing your password.",
+        "failed": "Could not update the password. Try again."
+      }
+    }
+  },
+  "guests": {
+    "label": "Guests & RSVP",
+    "back": "Back to dashboard",
+    "loadError": "Some guest data could not be loaded. Reload the page.",
+    "stats": {
+      "total": "Guests",
+      "opened": "Opened",
+      "rsvp": "Responses",
+      "paxHadir": "People attending"
+    },
+    "tabs": {
+      "guests": "Guest list",
+      "rsvp": "RSVP",
+      "wishes": "Wishes"
+    },
+    "notActive": "Guest links open once the invitation is active (paid). You can prepare the guest list now.",
+    "name": "Guest name",
+    "phone": "WhatsApp (optional)",
+    "add": "Add guest",
+    "added": "Guest added.",
+    "updated": "Changes saved.",
+    "deleted": "Deleted.",
+    "col": {
+      "status": "Status",
+      "rsvp": "RSVP",
+      "actions": "Actions"
+    },
+    "opened": "Opened ({n}x)",
+    "sent": "Sent",
+    "notSent": "Not sent",
+    "copyLink": "Copy link",
+    "copied": "Link copied.",
+    "copyFailed": "Could not copy. Copy it manually.",
+    "whatsapp": "Send WhatsApp",
+    "waText": "Hello {name}, you are cordially invited to {title}. Open the invitation: {link}",
+    "markSent": "Mark as sent",
+    "markUnsent": "Mark as not sent",
+    "delete": "Delete",
+    "confirmDelete": "Delete {name} and their RSVP?",
+    "confirmDeleteWish": "Delete this wish?",
+    "noGuests": "No guests yet. Add guest names to create personal links.",
+    "rsvpSummary": "Attending {hadir} · Not attending {tidak} · Unsure {ragu} · Total people attending {pax}",
+    "filter": "Filter status",
+    "all": "All statuses",
+    "downloadCsv": "Download CSV",
+    "noRsvp": "No responses yet.",
+    "status": {
+      "hadir": "Attending",
+      "tidak_hadir": "Not attending",
+      "ragu": "Unsure"
+    },
+    "csv": {
+      "name": "Name",
+      "status": "Status",
+      "pax": "Count",
+      "message": "Message",
+      "updated": "Updated"
+    },
+    "hidden": "Hidden",
+    "hide": "Hide",
+    "show": "Show",
+    "noWishes": "No wishes yet.",
+    "errors": {
+      "nama_tidak_valid": "Invalid guest name.",
+      "telepon_tidak_valid": "Invalid WhatsApp number.",
+      "batas_tamu_tercapai": "Limit of 1,000 guests per invitation reached.",
+      "terlalu_banyak_permintaan": "Too many changes. Try again shortly.",
+      "tidak_ditemukan": "Not found. Reload the page.",
+      "bukan_pemilik": "You do not have access to this invitation.",
+      "name": "Enter the guest name (max 100 characters).",
+      "phone": "Invalid WhatsApp number.",
+      "input": "Invalid data.",
+      "auth": "Session expired. Please sign in again.",
+      "failed": "Could not save. Try again."
+    }
   }
 }

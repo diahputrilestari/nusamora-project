@@ -178,7 +178,10 @@
     "open": "Buka",
     "newInvitation": "Buat undangan baru",
     "edit": "Ubah",
-    "pay": "Bayar"
+    "pay": "Bayar",
+    "account": "Pengaturan akun",
+    "preview": "Pratinjau",
+    "guests": "Tamu"
   },
   "auth2": {
     "noAccount": "Belum punya akun? Daftar"
@@ -511,5 +514,117 @@
     "desktop": "Desktop",
     "reload": "Muat ulang",
     "frameTitle": "Pratinjau undangan"
+  },
+  "account": {
+    "title": "Pengaturan akun",
+    "back": "Kembali ke dashboard",
+    "profile": {
+      "title": "Profil",
+      "email": "Email",
+      "name": "Nama lengkap",
+      "whatsapp": "Nomor WhatsApp (opsional)",
+      "save": "Simpan perubahan",
+      "saving": "Menyimpan...",
+      "saved": "Profil diperbarui.",
+      "errors": {
+        "name": "Isi nama lengkap (2-100 karakter).",
+        "whatsapp": "Nomor WhatsApp belum benar, contoh 081234567890.",
+        "auth": "Sesi berakhir. Silakan masuk lagi.",
+        "failed": "Gagal menyimpan. Coba lagi."
+      }
+    },
+    "password": {
+      "title": "Ganti kata sandi",
+      "new": "Kata sandi baru",
+      "confirm": "Ulangi kata sandi baru",
+      "hint": "Minimal {min} karakter.",
+      "save": "Perbarui kata sandi",
+      "saving": "Memproses...",
+      "saved": "Kata sandi diperbarui.",
+      "errors": {
+        "password": "Kata sandi minimal {min} karakter.",
+        "mismatch": "Kedua kata sandi tidak sama.",
+        "same_password": "Kata sandi baru harus berbeda dari yang lama.",
+        "weak_password": "Kata sandi terlalu lemah. Pakai kombinasi yang lebih panjang.",
+        "reauth": "Demi keamanan, keluar lalu masuk lagi sebelum mengganti kata sandi.",
+        "failed": "Gagal memperbarui kata sandi. Coba lagi."
+      }
+    }
+  },
+  "guests": {
+    "label": "Tamu & RSVP",
+    "back": "Kembali ke dashboard",
+    "loadError": "Sebagian data tamu belum bisa dimuat. Muat ulang halaman.",
+    "stats": {
+      "total": "Tamu",
+      "opened": "Membuka undangan",
+      "rsvp": "Konfirmasi",
+      "paxHadir": "Orang hadir"
+    },
+    "tabs": {
+      "guests": "Daftar tamu",
+      "rsvp": "RSVP",
+      "wishes": "Ucapan"
+    },
+    "notActive": "Tautan tamu baru bisa dibuka setelah undangan aktif (dibayar). Anda tetap bisa menyiapkan daftar tamu sekarang.",
+    "name": "Nama tamu",
+    "phone": "WhatsApp (opsional)",
+    "add": "Tambah tamu",
+    "added": "Tamu ditambahkan.",
+    "updated": "Perubahan disimpan.",
+    "deleted": "Data dihapus.",
+    "col": {
+      "status": "Status",
+      "rsvp": "RSVP",
+      "actions": "Aksi"
+    },
+    "opened": "Dibuka ({n}x)",
+    "sent": "Terkirim",
+    "notSent": "Belum dikirim",
+    "copyLink": "Salin tautan",
+    "copied": "Tautan disalin.",
+    "copyFailed": "Tidak bisa menyalin. Salin manual dari kolom alamat.",
+    "whatsapp": "Kirim WhatsApp",
+    "waText": "Halo {name}, dengan hormat kami mengundang Anda ke {title}. Buka undangan: {link}",
+    "markSent": "Tandai terkirim",
+    "markUnsent": "Batal terkirim",
+    "delete": "Hapus",
+    "confirmDelete": "Hapus {name} beserta RSVP-nya?",
+    "confirmDeleteWish": "Hapus ucapan ini?",
+    "noGuests": "Belum ada tamu. Tambahkan nama tamu untuk membuat tautan pribadi.",
+    "rsvpSummary": "Hadir {hadir} · Tidak hadir {tidak} · Ragu {ragu} · Total orang hadir {pax}",
+    "filter": "Saring status",
+    "all": "Semua status",
+    "downloadCsv": "Unduh CSV",
+    "noRsvp": "Belum ada konfirmasi.",
+    "status": {
+      "hadir": "Hadir",
+      "tidak_hadir": "Tidak hadir",
+      "ragu": "Masih ragu"
+    },
+    "csv": {
+      "name": "Nama",
+      "status": "Status",
+      "pax": "Jumlah",
+      "message": "Pesan",
+      "updated": "Diperbarui"
+    },
+    "hidden": "Disembunyikan",
+    "hide": "Sembunyikan",
+    "show": "Tampilkan",
+    "noWishes": "Belum ada ucapan.",
+    "errors": {
+      "nama_tidak_valid": "Nama tamu tidak valid.",
+      "telepon_tidak_valid": "Nomor WhatsApp tidak valid.",
+      "batas_tamu_tercapai": "Batas 1.000 tamu per undangan tercapai.",
+      "terlalu_banyak_permintaan": "Terlalu banyak perubahan. Coba lagi beberapa saat.",
+      "tidak_ditemukan": "Data tidak ditemukan. Muat ulang halaman.",
+      "bukan_pemilik": "Anda tidak punya akses ke undangan ini.",
+      "name": "Isi nama tamu (maks. 100 karakter).",
+      "phone": "Nomor WhatsApp belum benar.",
+      "input": "Data tidak valid.",
+      "auth": "Sesi berakhir. Silakan masuk lagi.",
+      "failed": "Gagal menyimpan. Coba lagi."
+    }
   }
 }
