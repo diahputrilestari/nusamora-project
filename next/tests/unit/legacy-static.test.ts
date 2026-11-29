@@ -37,4 +37,5 @@ test("panel admin vanilla lewat route handler terperiksa; URL lama vanilla diali
   assert.deepEqual(legacyStatic("/masuk"), { type: "redirect", to: "/login" });
   assert.deepEqual(legacyStatic("/akun"), { type: "redirect", to: "/dashboard" });
   assert.equal(legacyStatic("/admin/x"), null);
+  assert.deepEqual(legacyStatic("/editor-3d"), { type: "rewrite", to: "/legacy-editor" });
 });

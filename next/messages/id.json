@@ -430,7 +430,8 @@
       "body": "Undangan ini dibuat dengan versi lama. Buat undangan baru melalui Pilih Paket.",
       "cta": "Pilih paket"
     },
-    "previewLink": "Pratinjau"
+    "previewLink": "Pratinjau",
+    "advanced3d": "Pengaturan 3D lanjutan"
   },
   "payment": {
     "title": "Status pembayaran",

@@ -160,3 +160,16 @@ test("pelanggan biasa membuka /admin -> HTTP 404 (keberadaan admin tidak dikonfi
   expect((await page.goto("/admin"))?.status()).toBe(404);
   expect((await page.goto("/en/admin"))?.status()).toBe(404);
 });
+
+test("Signature: tautan editor 3D lanjutan; tanpa sesi -> login, dengan sesi -> editor vanilla", async ({ page }) => {
+  const anon = await page.request.get("/editor-3d?id=33333333-3333-4333-8333-333333333333", { maxRedirects: 0 });
+  expect(anon.status()).toBe(307);
+  expect(anon.headers()["location"]).toBe(`/login?next=${encodeURIComponent("/editor-3d?id=33333333-3333-4333-8333-333333333333")}`);
+  await login(page);
+  await page.goto("/editor?id=33333333-3333-4333-8333-333333333333");
+  await expect(page.getByTestId("editor-3d")).toHaveAttribute("href", "/editor-3d?id=33333333-3333-4333-8333-333333333333");
+  const r = await page.request.get("/editor-3d?id=33333333-3333-4333-8333-333333333333");
+  expect(r.status()).toBe(200);
+  expect(await r.text()).toContain('data-page="editor"');
+});
+

@@ -28,7 +28,7 @@ for (const d of DIRS) {
 // Halaman admin vanilla: TIDAK di public/ (agar HTML admin hanya dikirim setelah pemeriksaan server di
 // app/legacy-admin/route.ts), melainkan di legacy-pages/ yang ikut disalin ke folder standalone.
 mkdirSync("legacy-pages", { recursive: true });
-for (const f of ["admin.html", "admin-keamanan.html"]) {
+for (const f of ["admin.html", "admin-keamanan.html", "editor.html"]) {
   if (!existsSync(join(SRC, f))) { console.error(`[sync-legacy-assets] ${f} tidak ada.`); process.exit(1); }
   cpSync(join(SRC, f), join("legacy-pages", f));
 }

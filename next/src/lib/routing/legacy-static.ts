@@ -17,6 +17,7 @@ const OLD_REDIRECTS: Record<string, string> = { "/masuk": "/login", "/daftar": "
 export function legacyStatic(pathname: string): LegacyAction {
   // Panel admin vanilla (sudah teruji) disajikan route handler yang memeriksa admin di server lebih dulu.
   if (pathname === "/admin" || pathname === "/en/admin") return { type: "rewrite", to: "/legacy-admin" };
+  if (pathname === "/editor-3d") return { type: "rewrite", to: "/legacy-editor" };
   if (pathname === "/admin-keamanan") return { type: "rewrite", to: "/legacy-admin/keamanan" };
   const old = OLD_REDIRECTS[pathname];
   if (old) return { type: "redirect", to: old };

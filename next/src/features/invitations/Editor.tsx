@@ -166,7 +166,10 @@ export function Editor({ inv, pkg, initial, initialDate, caps, userId, galleryMa
           <p className="mt-1 text-muted-purple">{t("lead")}</p>
         </div>
         {/* simpan dulu agar pratinjau memuat versi terbaru */}
-        <a href={previewHref} target="_blank" rel="noopener" onClick={() => { void flush(); }} data-testid="editor-preview" className="inline-flex rounded-full border border-deep px-5 py-2.5 text-sm font-semibold text-deep">{t("previewLink")}</a>
+        <div className="flex flex-wrap gap-2">
+          {pkg !== "essential" ? <a href={`/editor-3d?id=${inv.id}`} onClick={() => { void flush(); }} data-testid="editor-3d" className="inline-flex rounded-full bg-deep px-5 py-2.5 text-sm font-semibold text-white">{t("advanced3d")}</a> : null}
+          <a href={previewHref} target="_blank" rel="noopener" onClick={() => { void flush(); }} data-testid="editor-preview" className="inline-flex rounded-full border border-deep px-5 py-2.5 text-sm font-semibold text-deep">{t("previewLink")}</a>
+        </div>
       </div>
       {pendingPay ? <Alert tone="warning" title={t("banner.pendingTitle")}>{t("banner.pending")} <a href={paymentHref} className="font-semibold underline">{t("banner.toPayment")}</a></Alert> : null}
       {inv.status === "aktif" ? <Alert tone="success" title={t("banner.activeTitle")}>{t("banner.active", { url: `${siteHost}/${inv.slug}` })}</Alert> : null}

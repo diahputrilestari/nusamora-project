@@ -430,7 +430,8 @@
       "body": "This invitation was created with an older version. Create a new invitation from Packages.",
       "cta": "Choose a package"
     },
-    "previewLink": "Preview"
+    "previewLink": "Preview",
+    "advanced3d": "Advanced 3D settings"
   },
   "payment": {
     "title": "Payment status",
