@@ -37,6 +37,8 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <form onSubmit={onSubmit} className="grid gap-4" noValidate data-testid="login-form">
       {err ? <Alert tone="error">{t(`errors.${err}`)}</Alert> : null}
+      {/* tujuan setelah masuk (sudah dibersihkan server oleh safeNextPath); dipakai uji open-redirect */}
+      <input type="hidden" name="next" value={next} readOnly />
       <Field label={t("email")} name="email" type="email" autoComplete="email" required maxLength={254} />
       <Field label={t("password")} name="password" type="password" autoComplete="current-password" required maxLength={128} />
       <Turnstile onToken={setToken} resetKey={reset} action="login" />
