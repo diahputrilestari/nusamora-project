@@ -43,6 +43,8 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f backend/security-batch-a.sql > /dev/null
       - name: SQL — A1/A2/A3/A4 (rl_hit, kode edit, URL foto, log keamanan)
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/security-batch-a.test.sql 2>&1 | grep -E "LULUS|GAGAL|ERROR|SEMUA"; test ${PIPESTATUS[0]} -eq 0
+      - name: Preflight staging (validasi STAGING_DB_URL tanpa jaringan)
+        run: python3 -I ops/tests/staging_preflight_test.py
       - name: SQL — GO-LIVE pembayaran (payment_live_since) + regresi laporan admin
         run: |
           for t in payment-go-live admin-plans admin-transactions admin-dashboard; do

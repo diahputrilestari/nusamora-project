@@ -26,6 +26,8 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.STAGING_DB_URL }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: ${{ secrets.STAGING_PROJECT_REF }}
+      # Opsional (variabel repositori, bukan secret): ref proyek PRODUCTION; bila diset, preflight menolak target yang memuatnya.
+      PRODUCTION_REF: ${{ vars.SUPABASE_PRODUCTION_REF }}
       ORIGIN: http://localhost
       MIDTRANS_SERVER_KEY: ${{ secrets.STAGING_MIDTRANS_SERVER_KEY }}
       MIDTRANS_SIGNATURE_KEY: ${{ secrets.STAGING_MIDTRANS_SIGNATURE_KEY }}
@@ -53,7 +55,10 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           sudo apt-get install -y -qq postgresql-client-17 >/dev/null
           npm install --prefix ops --no-audit --no-fund
-          echo "versi server:"; psql "$DB_URL" -Atc "show server_version"
+      # Sebelum SQL apa pun: STAGING_DB_URL / SUPABASE_URL / PROJECT_REF / kunci API harus proyek yang SAMA, format Session
+      # Pooler benar, bukan production, dan koneksi berhasil (hanya SELECT). Tidak mencetak kredensial; tidak mengubah password.
+      - name: Preflight koneksi Supabase staging (format, kecocokan proyek, bukan production)
+        run: python3 -I ops/stack/staging_preflight.py
 
       # ---------------- prepare ----------------
       # ---------------- golive ----------------
