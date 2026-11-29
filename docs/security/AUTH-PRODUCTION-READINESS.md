@@ -8,9 +8,24 @@ Status per 30 Nov 2026. Disusun dari kode repo (`rebuild/app`), hasil staging #4
 | Pertanyaan | Jawaban |
 |---|---|
 | Apakah lockout per akun bisa dipasang di production? | Hanya bila organisasi Supabase production ada di plan **Team** atau **Enterprise**. Hook `Password Verification Attempt` (dan `MFA Verification Attempt`) tidak tersedia di Free/Pro. Kode hook sudah ada: `backend/security-schema.sql` (`hook_password_verification_attempt`, 5 gagal / 15 menit → tolak 15 menit), lulus di stack lokal. |
-| Plan production saat ini? | **Belum diketahui.** Staging ada di organisasi plan Free (laporan 7 Nov). Production bisa berada di organisasi lain. Cek: Dashboard → Organization → Billing. |
+| Plan production saat ini? | **Free** — dikonfirmasi pemilik 30 Nov 2026; tetap Free sampai pemilik memutuskan lagi. |
 | Bisakah lockout dibuat di aplikasi tanpa upgrade? | Bisa untuk jalur aplikasi, **tetapi tidak melindungi panggilan langsung** ke `https://<ref>.supabase.co/auth/v1/token` dengan anon/publishable key (key itu publik). Jadi bukan pengganti hook. |
 | Rekomendasi | **Pro** (minimum production) + CAPTCHA Turnstile kunci sungguhan + perbaikan IP forwarding + batas per-email di aplikasi + kebijakan sandi + perlindungan sandi bocor + MFA admin (sudah) + pemantauan. Terima risiko tanpa lockout per akun secara tertulis; tinjau Team bila ada serangan teramati, kebutuhan kepatuhan, atau pendapatan membenarkan. Detail di bagian 6. |
+
+## 1a. Keputusan pemilik (30 Nov 2026): production tetap di plan Free
+
+Konsekuensi yang berlaku selama plan Free:
+- **Tidak ada lockout per akun** (hook hanya Team/Enterprise) dan **tidak ada perlindungan sandi bocor** (Pro ke atas). Risiko A1 diterima pemilik sampai keputusan berikutnya.
+- **Proyek dijeda setelah 7 hari tanpa aktivitas.** Sebelum ada trafik rutin, production bisa berhenti melayani sampai di-resume manual.
+- **Tidak ada backup harian bawaan.** Satu-satunya backup adalah skrip `ops/backup/*` (terenkripsi, terbukti di staging), yang **belum terjadwal** (NUSA-007).
+
+Kontrol yang tetap tersedia di Free dan menjadi baseline wajib sebelum Next melayani login production:
+1. CAPTCHA Turnstile kunci sungguhan (terbukti bekerja di staging plan Free), setelah butir 4.1–4.3 selesai.
+2. Batas per-IP Auth (dashboard → Rate Limits) dengan IP pengguna yang benar (butir 4.1). `Sb-Forwarded-For` mensyaratkan secret API key; **ketersediaannya di Free harus diverifikasi di staging**, bila tidak tersedia pakai alternatif login dari browser.
+3. Batas per-email di aplikasi (`rl_hit`) + peringatan `security_events` (butir 4.4).
+4. Panjang minimum sandi ≥ 10 di dashboard dan di form (butir 4.5) sebagai pengganti cek sandi bocor.
+5. MFA wajib admin (sudah aktif).
+6. Backup terjadwal dengan skrip repo (butuh persetujuan: jadwal, lokasi penyimpanan arsip terenkripsi, pemegang passphrase).
 
 ## 2. Temuan audit (kode + staging)
 
@@ -102,8 +117,8 @@ Dijalankan pemilik/atas persetujuan pemilik, dari runner atau mesin yang **bukan
 Uji A/B memakai email yang tidak ada sehingga tidak ada baris pelanggan yang tersentuh; satu-satunya jejak adalah log Auth dan (bila ada) `security_events`.
 
 ## 8. Tindakan pemilik (butuh persetujuan; belum dilakukan)
-1. Cek plan organisasi Supabase production (Billing) dan laporkan: Free/Pro/Team.
-2. Putuskan: Pro + kontrol pengganti (rekomendasi) atau Team.
+1. ~~Cek plan production~~ → **Free** (30 Nov 2026).
+2. Keputusan plan ditunda pemilik; rekomendasi tetap Pro + kontrol pengganti (bagian 6) saat siap.
 3. Setujui pekerjaan kode bagian 4 (IP forwarding, widget Turnstile, CSP, batas per-email).
 4. Buat widget Turnstile production dan staging terpisah; simpan secret production hanya di dashboard Supabase production.
 5. Verifikasi di dashboard production: Rate Limits, panjang minimum sandi, perlindungan sandi bocor (Pro), SMTP kustom.
