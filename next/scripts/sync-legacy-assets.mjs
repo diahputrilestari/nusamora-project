@@ -25,6 +25,14 @@ for (const d of DIRS) {
   cpSync(from, to, { recursive: true, filter: (p) => !SKIP(p) });
 }
 
+// Halaman admin vanilla: TIDAK di public/ (agar HTML admin hanya dikirim setelah pemeriksaan server di
+// app/legacy-admin/route.ts), melainkan di legacy-pages/ yang ikut disalin ke folder standalone.
+mkdirSync("legacy-pages", { recursive: true });
+for (const f of ["admin.html", "admin-keamanan.html"]) {
+  if (!existsSync(join(SRC, f))) { console.error(`[sync-legacy-assets] ${f} tidak ada.`); process.exit(1); }
+  cpSync(join(SRC, f), join("legacy-pages", f));
+}
+
 const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");

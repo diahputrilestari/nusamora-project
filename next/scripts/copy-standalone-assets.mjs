@@ -3,5 +3,6 @@
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 const copy = (from, to) => { if (existsSync(from)) { mkdirSync(to, { recursive: true }); cpSync(from, to, { recursive: true }); } };
 copy("public", ".next/standalone/public");
+copy("legacy-pages", ".next/standalone/legacy-pages");
 copy(".next/static", ".next/standalone/.next/static");
 console.log("Aset standalone disalin.");

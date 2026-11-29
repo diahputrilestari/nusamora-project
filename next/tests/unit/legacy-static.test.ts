@@ -29,3 +29,12 @@ test("CSP halaman vanilla: tanpa eval, tanpa analytics, frame-ancestors self", (
   assert.match(c, /frame-ancestors 'self'/);
   assert.match(c, /object-src 'none'/);
 });
+
+test("panel admin vanilla lewat route handler terperiksa; URL lama vanilla dialihkan", () => {
+  assert.deepEqual(legacyStatic("/admin"), { type: "rewrite", to: "/legacy-admin" });
+  assert.deepEqual(legacyStatic("/en/admin"), { type: "rewrite", to: "/legacy-admin" });
+  assert.deepEqual(legacyStatic("/admin-keamanan"), { type: "rewrite", to: "/legacy-admin?page=keamanan" });
+  assert.deepEqual(legacyStatic("/masuk"), { type: "redirect", to: "/login" });
+  assert.deepEqual(legacyStatic("/akun"), { type: "redirect", to: "/dashboard" });
+  assert.equal(legacyStatic("/admin/x"), null);
+});

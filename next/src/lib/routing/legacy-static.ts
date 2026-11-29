@@ -11,7 +11,15 @@ const LIVE_PAGES = new Set(["jawa-tengah"]);
 
 export type LegacyAction = { type: "rewrite" | "redirect"; to: string } | { type: "notfound" } | null;
 
+/** URL lama situs vanilla yang masih dipakai tautan/kode vanilla -> rute Next. */
+const OLD_REDIRECTS: Record<string, string> = { "/masuk": "/login", "/daftar": "/register", "/akun": "/dashboard", "/konten": "/artikel" };
+
 export function legacyStatic(pathname: string): LegacyAction {
+  // Panel admin vanilla (sudah teruji) disajikan route handler yang memeriksa admin di server lebih dulu.
+  if (pathname === "/admin" || pathname === "/en/admin") return { type: "rewrite", to: "/legacy-admin" };
+  if (pathname === "/admin-keamanan") return { type: "rewrite", to: "/legacy-admin?page=keamanan" };
+  const old = OLD_REDIRECTS[pathname];
+  if (old) return { type: "redirect", to: old };
   if (!/^\/(assets|assets-signature|live)(\/|$)/.test(pathname)) return null;
   if (/^\/assets-signature\/invite(\/|\/index)?$/.test(pathname)) return { type: "rewrite", to: "/assets-signature/invite/index.html" };
   const t = /^\/assets-signature\/invite\/([a-z0-9-]+)(\/?)$/.exec(pathname);
