@@ -62,10 +62,7 @@ export default async function middleware(request: NextRequest) {
   if (legacy) {
     if (legacy.type === "notfound") return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     if (legacy.type === "redirect") return relRedirect(request, legacy.to + search);
-    // query asli dipertahankan; parameter milik target (mis. page=) tidak bisa ditimpa dari luar
-    const target = new URL(legacy.to, request.nextUrl), own = new URLSearchParams(target.search);
-    request.nextUrl.searchParams.forEach((v, k) => { if (!own.has(k)) target.searchParams.append(k, v); });
-    const r = NextResponse.rewrite(target);
+    const r = NextResponse.rewrite(new URL(legacy.to + search, request.nextUrl));
     r.headers.set(cspHeaderName(), legacyCsp());
     return r;
   }
