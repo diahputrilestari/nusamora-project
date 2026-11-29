@@ -1,17 +1,38 @@
 name: next-lockfile
-# Manual: membuat next/package-lock.json dari package.json (versi sudah dipin tepat) dan mengunggahnya sebagai artifact
-# untuk direview lalu di-commit. Tidak mendorong (push) apa pun.
-on: workflow_dispatch
+# Membuat next/package-lock.json dari package.json (registry npm resmi) lalu memverifikasinya: npm ci, versi aman,
+# typecheck, build standalone, npm audit. Lockfile diunggah sebagai artefak untuk direview lalu di-commit.
+# Tidak mendorong (push) apa pun. Jalan otomatis pada branch kerja selama lockfile belum ada di repo.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["security/batch-*", "rebuild/*"]
+    paths: ["next/package.json", ".github/workflows/next-lockfile.yml"]
 permissions: { contents: read }
 jobs:
   lock:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: { run: { working-directory: next } }
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_ci_placeholder
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --package-lock-only --no-audit --no-fund
-      - run: npm ci && node scripts/check-safe-versions.mjs && npm run audit:prod
+      - name: Buat lockfile (bila belum ada)
+        run: test -f package-lock.json && echo "lockfile sudah ada" || npm install --package-lock-only --no-audit --no-fund
+      - run: npm ci
+      - run: npm ls --depth=0
+      - run: node scripts/check-safe-versions.mjs
+      - run: npm run typecheck
+      - run: npm run build
+      - name: npm audit (produksi, gagal pada high/critical)
+        run: npm run audit:prod
+      - name: npm audit lengkap (informasi)
+        if: always()
+        run: npm audit --json > "$RUNNER_TEMP/audit.json" || true; node -e "const a=require(process.argv[1]);console.log(JSON.stringify(a.metadata&&a.metadata.vulnerabilities))" "$RUNNER_TEMP/audit.json"; cp "$RUNNER_TEMP/audit.json" ../npm-audit.json
       - uses: actions/upload-artifact@v4
-        with: { name: next-package-lock, path: next/package-lock.json, retention-days: 14 }
+        if: always()
+        with: { name: next-package-lock, path: "next/package-lock.json\nnpm-audit.json", retention-days: 14 }

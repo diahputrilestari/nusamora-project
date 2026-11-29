@@ -12,6 +12,9 @@ on:
         options: [generate, verify]
   schedule:
     - cron: "17 2 * * 1"
+  push:
+    branches: ["security/batch-*", "rebuild/*"]
+    paths: ["ops/sri/sri.mjs", ".github/workflows/sri-lock.yml"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +29,7 @@ jobs:
         if: github.event_name == 'schedule' || inputs.mode == 'verify'
         run: node ops/sri/sri.mjs verify-remote
       - name: Unduh, hitung hash, pasang
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'generate'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'generate')
         run: |
           node ops/sri/sri.mjs fetch
           node ops/sri/sri.mjs apply
@@ -34,5 +37,5 @@ jobs:
           git add -A ops/sri assets/vendor && git diff --cached --binary > "$RUNNER_TEMP/sri.patch"; git diff --binary >> "$RUNNER_TEMP/sri.patch"
           ls -la "$RUNNER_TEMP/sri.patch"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'generate'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'generate')
         with: { name: sri-patch, path: "${{ runner.temp }}/sri.patch", retention-days: 14 }
