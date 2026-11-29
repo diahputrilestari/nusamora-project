@@ -39,7 +39,7 @@ jobs:
             "auth.email:enable_confirmations=false"
           echo "--- config relevan"; grep -n -A6 -E '^\[auth\.(mfa\.totp|rate_limit|hook\.password_verification_attempt)\]' supabase/config.toml | head -40
           supabase start -x studio,imgproxy,logflare,vector,postgres-meta,supavisor 2>&1 | tail -15
-          supabase status -o env > "$RUNNER_TEMP/stack.env"
+          supabase status -o env | grep -E "^[A-Z][A-Z0-9_]*=" > "$RUNNER_TEMP/stack.env"   # CLI baru juga mencetak tabel/peringatan ke stdout
           sed -n 's/^\(API_URL\|ANON_KEY\|SERVICE_ROLE_KEY\|DB_URL\)=/\1=/p' "$RUNNER_TEMP/stack.env" | sed 's/=.*/=<disembunyikan>/'
       - name: Terapkan SQL skema (urutan README) - uji pertama pada Supabase nyata
         run: |
@@ -239,7 +239,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ops/stack/configure.py" supabase/config.toml \
             "auth.captcha:enabled=true" 'auth.captcha:provider="turnstile"' 'auth.captcha:secret="1x0000000000000000000000000000000AA"'
           supabase start -x studio,imgproxy,logflare,vector,postgres-meta,supavisor,realtime 2>&1 | tail -3
-          supabase status -o env > "$RUNNER_TEMP/stack.env"; set -a; . "$RUNNER_TEMP/stack.env"; set +a
+          supabase status -o env | grep -E "^[A-Z][A-Z0-9_]*=" > "$RUNNER_TEMP/stack.env"; set -a; . "$RUNNER_TEMP/stack.env"; set +a
           cd "$GITHUB_WORKSPACE" && ops/stack/apply-sql.sh | tail -1
           cd "$GITHUB_WORKSPACE/ops/stack"
           SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY node captcha.mjs 2>&1 | tee "$RUNNER_TEMP/captcha.log"; exit ${PIPESTATUS[0]}
