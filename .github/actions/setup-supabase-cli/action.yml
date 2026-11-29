@@ -1,0 +1,72 @@
+name: Setup Supabase CLI (versi dipin)
+description: >
+  Memasang Supabase CLI versi tertentu tanpa GitHub Release API (tidak ada resolusi "latest", jadi tidak terkena
+  rate limit API). Unduhan langsung dari aset rilis, diverifikasi SHA-256, disimpan di actions/cache per versi+hash,
+  lalu `supabase --version` wajib sama persis dengan versi yang dipin. Gagal bila salah satu syarat tidak terpenuhi.
+inputs:
+  version:
+    description: "Versi Supabase CLI, format x.y.z (tanpa 'v'). 'latest' ditolak."
+    required: true
+  sha256:
+    description: "SHA-256 berkas supabase_<versi>_linux_amd64.tar.gz (dari checksums.txt rilis tersebut)."
+    required: true
+outputs:
+  version:
+    description: Versi yang terpasang dan terverifikasi.
+    value: ${{ steps.verify.outputs.version }}
+  cache-hit:
+    description: true bila biner diambil dari cache.
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Validasi input dan runner
+      shell: bash
+      env:
+        V: ${{ inputs.version }}
+        SHA: ${{ inputs.sha256 }}
+      run: |
+        [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Supabase CLI harus dipin ke versi x.y.z (diterima: '$V')"; exit 1; }
+        [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::sha256 Supabase CLI tidak valid"; exit 1; }
+        [ "$RUNNER_OS" = "Linux" ] && [ "$RUNNER_ARCH" = "X64" ] || { echo "::error::hanya runner Linux X64 yang didukung (diterima $RUNNER_OS/$RUNNER_ARCH)"; exit 1; }
+    - name: Cache Supabase CLI ${{ inputs.version }}
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.tool_cache }}/supabase-cli/${{ inputs.version }}
+        key: supabase-cli-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.sha256 }}
+    - name: Unduh Supabase CLI ${{ inputs.version }} (cache kosong)
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        V: ${{ inputs.version }}
+        SHA: ${{ inputs.sha256 }}
+        DIR: ${{ runner.tool_cache }}/supabase-cli/${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        tgz="$RUNNER_TEMP/supabase_${V}_linux_amd64.tar.gz"
+        url="https://github.com/supabase/cli/releases/download/v${V}/supabase_${V}_linux_amd64.tar.gz"
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 -o "$tgz" "$url"
+        echo "${SHA}  ${tgz}" | sha256sum -c - || { echo "::error::checksum Supabase CLI $V tidak cocok"; exit 1; }
+        rm -rf "$DIR" && mkdir -p "$DIR"
+        tar -xzf "$tgz" -C "$DIR"   # `supabase` (shim) + `supabase-go` (CLI Go yang diteruskan shim): keduanya wajib
+        printf '%s\n' "$SHA" > "$DIR/.tarball-sha256"
+        rm -f "$tgz"
+    - name: Verifikasi dan tambahkan ke PATH
+      id: verify
+      shell: bash
+      env:
+        V: ${{ inputs.version }}
+        SHA: ${{ inputs.sha256 }}
+        DIR: ${{ runner.tool_cache }}/supabase-cli/${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        for b in supabase supabase-go; do [ -x "$DIR/$b" ] || { echo "::error::biner $b tidak ditemukan di $DIR"; exit 1; }; done
+        [ "$(cat "$DIR/.tarball-sha256" 2>/dev/null)" = "$SHA" ] || { echo "::error::isi cache Supabase CLI bukan dari tarball yang dipin"; exit 1; }
+        got="$("$DIR/supabase" --version 2>/dev/null | tr -d '[:space:]')"
+        [ "$got" = "$V" ] || { echo "::error::versi Supabase CLI '$got' != versi dipin '$V'"; exit 1; }
+        gogot="$("$DIR/supabase-go" --version 2>/dev/null | tr -d '[:space:]')"
+        [ "$gogot" = "$V" ] || { echo "::error::versi supabase-go '$gogot' != versi dipin '$V'"; exit 1; }
+        echo "$DIR" >> "$GITHUB_PATH"
+        echo "version=$got" >> "$GITHUB_OUTPUT"
+        echo "Supabase CLI $got terpasang (dipin, sha256 ${SHA:0:12}…, cache-hit=${{ steps.cache.outputs.cache-hit == 'true' }})"

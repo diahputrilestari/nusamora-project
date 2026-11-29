@@ -1,0 +1,108 @@
+name: supabase-cli-pin
+# Menjaga Supabase CLI tetap dipin: tidak ada `supabase/setup-cli` + "latest" (GitHub Release API, kena rate limit),
+# semua workflow memakai versi + sha256 yang sama, dan versi itu mendukung setiap subperintah/flag yang dipakai
+# staging.yml dan supabase-stack.yml. Tidak memakai secret dan tidak menyentuh proyek Supabase mana pun.
+on:
+  push:
+    branches: ["rebuild/*", "security/batch-*", "landing-page"]
+    paths: [".github/workflows/**", ".github/actions/setup-supabase-cli/**", "supabase/config.toml"]
+  pull_request:
+    paths: [".github/workflows/**", ".github/actions/setup-supabase-cli/**", "supabase/config.toml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint — tidak ada resolusi "latest", satu versi untuk semua workflow
+        run: |
+          set -euo pipefail
+          if grep -rnE "supabase/setup-cli" .github/workflows; then echo "::error::pakai ./.github/actions/setup-supabase-cli (versi dipin), bukan supabase/setup-cli"; exit 1; fi
+          if grep -rnE "npx +supabase|npm (i|install) .*supabase( |$)" .github/workflows; then echo "::error::Supabase CLI hanya boleh lewat aksi versi dipin"; exit 1; fi
+          python3 - <<'PY'
+          import glob, sys, yaml
+          pins = {}
+          for p in sorted(glob.glob(".github/workflows/*.yml")):
+              for job in (yaml.safe_load(open(p)).get("jobs") or {}).values():
+                  for st in job.get("steps") or []:
+                      if st.get("uses") == "./.github/actions/setup-supabase-cli":
+                          w = st.get("with") or {}
+                          pins[p] = (str(w.get("version")), str(w.get("sha256")))
+          print("pin per workflow:", pins)
+          need = {".github/workflows/staging.yml", ".github/workflows/supabase-stack.yml"}
+          if not need <= set(pins): sys.exit(f"::error::workflow tanpa aksi CLI dipin: {sorted(need - set(pins))}")
+          if len(set(pins.values())) != 1: sys.exit("::error::versi/sha256 Supabase CLI berbeda antar workflow")
+          v, sha = next(iter(pins.values()))
+          open("/tmp/pin.env", "w").write(f"PIN_VERSION={v}\nPIN_SHA={sha}\n")
+          PY
+          cat /tmp/pin.env >> "$GITHUB_ENV"
+      - name: Pasang CLI versi dipin (aksi yang sama dengan staging)
+        id: cli
+        uses: ./.github/actions/setup-supabase-cli
+        with:
+          version: ${{ env.PIN_VERSION }}
+          sha256: ${{ env.PIN_SHA }}
+      - name: Versi terpasang = versi dipin
+        run: |
+          echo "terpasang: ${{ steps.cli.outputs.version }} (cache-hit=${{ steps.cli.outputs.cache-hit }})"
+          test "${{ steps.cli.outputs.version }}" = "$PIN_VERSION"
+          test "$(supabase --version | tr -d '[:space:]')" = "$PIN_VERSION"
+          command -v supabase
+      - name: Kompatibilitas — setiap subperintah dan flag yang dipakai staging.yml / supabase-stack.yml
+        run: |
+          set -euo pipefail
+          need() { local cmd="$1"; shift; local h; h="$(supabase $cmd --help 2>&1)" || { echo "::error::'supabase $cmd' tidak tersedia"; exit 1; }
+            for f in "$@"; do grep -qE -- "(^|[ ,])$f([ ,=]|$)" <<<"$h" || { echo "::error::'supabase $cmd' tidak punya flag $f"; exit 1; }; done; echo "OK supabase $cmd $*"; }
+          need "init" --force
+          need "start" --exclude -x
+          need "status" --output -o
+          need "stop"
+          need "functions deploy" --project-ref --use-api --no-verify-jwt --yes
+          need "functions serve" --env-file
+          need "functions list" --project-ref
+          need "secrets set" --project-ref --yes
+          supabase status --help | grep -qE "env" || { echo "::error::'status -o env' tidak didukung"; exit 1; }
+      - name: Kompatibilitas — init + konfigurasi fungsi dari repo (tanpa Docker, tanpa jaringan Supabase)
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/sbproj"; mkdir -p "$P" && cd "$P" && supabase init --force
+          cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
+          grep -A1 '^\[functions\.' "$GITHUB_WORKSPACE/supabase/config.toml" | grep -v '^--' >> supabase/config.toml
+          python3 -c "import tomllib;c=tomllib.load(open('supabase/config.toml','rb'));print('fungsi di config:', sorted(c.get('functions',{})))"
+  negative:
+    # Job terpisah (runner bersih): unduhan gagal sebelum direktori CLI dibuat, jadi tidak ada cache palsu yang tersimpan.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Negatif — "latest" ditolak
+        id: neg_latest
+        continue-on-error: true
+        uses: ./.github/actions/setup-supabase-cli
+        with:
+          version: latest
+          sha256: "59ed066847b98d7461c60e9109d40cab6b9756177ce06ebb05b51338519f5136"
+      - name: Negatif — versi yang tidak ada (CLI tidak tersedia) ditolak
+        id: neg_missing
+        continue-on-error: true
+        uses: ./.github/actions/setup-supabase-cli
+        with:
+          version: "0.0.1"
+          sha256: "59ed066847b98d7461c60e9109d40cab6b9756177ce06ebb05b51338519f5136"
+      - name: Negatif — checksum salah ditolak
+        id: neg_sha
+        continue-on-error: true
+        uses: ./.github/actions/setup-supabase-cli
+        with:
+          version: "2.122.0"
+          sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      - name: Semua uji negatif harus gagal dan CLI tidak terpasang
+        run: |
+          echo "latest=${{ steps.neg_latest.outcome }} tidak-ada=${{ steps.neg_missing.outcome }} sha-salah=${{ steps.neg_sha.outcome }}"
+          test "${{ steps.neg_latest.outcome }}" = "failure"
+          test "${{ steps.neg_missing.outcome }}" = "failure"
+          test "${{ steps.neg_sha.outcome }}" = "failure"
+          ! command -v supabase

@@ -17,8 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: supabase/setup-cli@v1
-        with: { version: latest }
+      # Supabase CLI dipin (tanpa GitHub Release API / "latest"): lihat .github/actions/setup-supabase-cli.
+      # Naikkan versi: ganti version + sha256 (checksums.txt rilis) di SEMUA workflow; dijaga workflow supabase-cli-pin.
+      - name: Supabase CLI (versi dipin)
+        uses: ./.github/actions/setup-supabase-cli
+        with:
+          version: "2.122.0"
+          sha256: "59ed066847b98d7461c60e9109d40cab6b9756177ce06ebb05b51338519f5136"
       - name: Klien PostgreSQL 17 (cocok dengan server) dan dependensi uji
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common >/dev/null
