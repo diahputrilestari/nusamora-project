@@ -80,7 +80,7 @@
     /* ---------- pustaka pratinjau (dimuat saat dibutuhkan) ---------- */
     const LIBS = {};
     /* A5: hash SRI diisi oleh `node ops/sri/sri.mjs apply` dari file yang benar-benar diunduh; tanpa hash yang cocok, skrip tidak dimuat. */
-    const SRI = /*SRI-LOCK*/{}/*/SRI-LOCK*/;
+    const SRI = /*SRI-LOCK*/{"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js":"sha384-KX6Y/AMIv9qA8TLCDul2JatZWeyrJVgj3Xu/0r30Nr05xO8md1+wHAgtdsRV9LoE","https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js":"sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu","https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js":"sha384-Ftcjj/GNLxPvzNDftO/oryXB9aGxsGZY9JGqsXG0uUKgQDl9RfDgsx9NJ/4IVNPe","https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js":"sha384-J8C0MvgX4WP58J4N2W99vCKd2J6z99ynOJ5bEfE6jeP7kVTW1drYtv/jzrxM5jbm"}/*/SRI-LOCK*/;
     const loadScript = (key, src, module) => LIBS[key] || (LIBS[key] = new Promise((res, rej) => { if (!SRI[src]) { delete LIBS[key]; rej(new Error("sri:" + key)); return; } const s = d.createElement("script"); s.src = src; s.integrity = SRI[src]; s.crossOrigin = "anonymous"; if (module) s.type = "module"; s.onload = () => res(); s.onerror = () => { delete LIBS[key]; rej(new Error(key)); }; d.head.appendChild(s); }));
     const loadMV = () => loadScript("mv", "https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js", true);
     const loadLottie = () => loadScript("lottie", "https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js");

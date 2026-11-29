@@ -13,7 +13,7 @@ export function gltf() {
         return gltfLoader;
     gltfLoader = new GLTFLoader();
     const draco = new DRACOLoader();
-    draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    draco.setDecoderPath('/assets/vendor/draco/1.5.7/');
     gltfLoader.setDRACOLoader(draco);
     return gltfLoader;
 }
