@@ -53,8 +53,9 @@ export function parseMarkdown(text: unknown, maxLen = 60_000): Block[] {
   for (const b of src.split(/\n{2,}/)) {
     const lines = b.split("\n").filter((l) => l.trim() !== "");
     if (!lines.length) continue;
-    const h = /^(#{1,3})\s+(.+)$/.exec(lines[0]!);
-    if (h && lines.length === 1) { blocks.push({ t: "h", level: (h[1]!.length + 1) as 2 | 3 | 4, c: parseInline(h[2]!) }); continue; }
+    const h = /^(#{1,4})\s+(.+)$/.exec(lines[0]!);
+    // Markdown standar: ## = h2. Judul halaman sudah h1, jadi "#" juga diturunkan ke h2.
+    if (h && lines.length === 1) { blocks.push({ t: "h", level: Math.max(2, h[1]!.length) as 2 | 3 | 4, c: parseInline(h[2]!) }); continue; }
     if (lines.every((l) => /^>\s?/.test(l))) { blocks.push({ t: "quote", lines: lines.map((l) => parseInline(l.replace(/^>\s?/, ""))) }); continue; }
     if (lines.every((l) => /^\s*[-*]\s+/.test(l))) { blocks.push({ t: "ul", items: lines.map((l) => parseInline(l.replace(/^\s*[-*]\s+/, ""))) }); continue; }
     blocks.push({ t: "p", lines: lines.map(parseInline) });

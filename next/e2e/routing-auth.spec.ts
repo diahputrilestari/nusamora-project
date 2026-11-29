@@ -7,7 +7,12 @@ test.beforeEach(async ({ page }) => { await page.request.post(`${MOCK}/__reset`)
 
 test.describe("resolusi rute", () => {
   test("rute tercadang tidak pernah dianggap slug undangan (tidak ada RPC), walau undangan bernama sama ada", async ({ page }) => {
-    for (const p of ["/masuk", "/akun", "/konten", "/cari-teman", "/en/paket", "/en/artikel"]) expect((await page.goto(p))?.status(), p).toBe(404);
+    for (const p of ["/masuk", "/akun", "/konten", "/cari-teman"]) expect((await page.goto(p))?.status(), p).toBe(404);
+    // Path bahasa lain di bawah /en: next-intl mengarahkan ke path yang benar (atau 404), tidak pernah dianggap slug undangan.
+    for (const [p, to] of [["/en/paket", "/en/pricing"], ["/en/artikel", "/en/article"]] as const) {
+      const r = await page.goto(p);
+      expect(r?.status() === 404 || new URL(page.url()).pathname === to, `${p} -> ${page.url()} (${r?.status()})`).toBe(true);
+    }
     expect((await page.goto("/paket"))?.status()).toBe(200);
     expect((await page.goto("/login"))?.status()).toBe(200);
     await expect(page.getByTestId("login-form")).toBeVisible();

@@ -6,6 +6,8 @@ test("blok: heading, kutipan, daftar, paragraf", () => {
   const b = parseMarkdown("# Judul\n\n> kutip\n> dua\n\n- satu\n- dua\n\nbaris 1\nbaris 2");
   assert.deepEqual(b.map((x) => x.t), ["h", "quote", "ul", "p"]);
   assert.equal((b[0] as { level: number }).level, 2);
+  const lv = parseMarkdown("## A\n\n### B\n\n#### C").map((x) => (x as { level: number }).level);
+  assert.deepEqual(lv, [2, 3, 4]);
 });
 test("inline: tebal, miring, tautan, gambar", () => {
   const i = parseInline("Halo **dunia** dan *kamu* lihat [situs](https://nusamora.com/x) ![g](/assets/a.webp)");

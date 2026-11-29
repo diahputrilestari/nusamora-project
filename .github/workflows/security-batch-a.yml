@@ -4,7 +4,7 @@ name: security-batch-a
 # Tidak ada secret, tidak ada koneksi ke Supabase/Midtrans hosted.
 on:
   push:
-    branches: ["security/batch-*"]
+    branches: ["security/batch-*", "rebuild/*"]
   pull_request:
     paths: ["backend/**", "supabase/functions/**", "assets/**", "assets-signature/**", "ops/**", "*.html", "live/**", "builder/**", ".github/workflows/security-batch-a.yml"]
   workflow_dispatch:
@@ -43,6 +43,15 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f backend/security-batch-a.sql > /dev/null
       - name: SQL — A1/A2/A3/A4 (rl_hit, kode edit, URL foto, log keamanan)
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/security-batch-a.test.sql 2>&1 | grep -E "LULUS|GAGAL|ERROR|SEMUA"; test ${PIPESTATUS[0]} -eq 0
+      - name: SQL — GO-LIVE pembayaran (payment_live_since) + regresi laporan admin
+        run: |
+          for t in payment-go-live admin-plans admin-transactions admin-dashboard; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/$t.test.sql > /tmp/$t.log 2>&1 && echo "OK $t" || { echo "GAGAL $t"; tail -5 /tmp/$t.log; exit 1; }
+          done
+      - name: SQL — slug tercadang (reserved-slugs.sql)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false); set role authenticated; select public.slug_available('register')->>'reason', public.slug_available('artikel')->>'reason', public.slug_available('undangan-dewi')->>'ok';" | tail -1 | tee /tmp/rs.txt
+          grep -qx "dicadangkan|dicadangkan|true" /tmp/rs.txt
       - name: Edge guest-submit terhadap Postgres sungguhan (A1/A2)
         run: node --experimental-strip-types ops/tests/guest-submit.test.mjs
       - name: Jejak webhook Midtrans (A4) + regresi handler pembayaran

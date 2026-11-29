@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -11,8 +11,10 @@ import { loginAction, type LoginState } from "./actions";
 export function LoginForm({ next }: { next: string }) {
   const t = useTranslations("auth");
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, undefined);
+  // Tanpa ini React 19 mengosongkan email setelah login gagal.
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); };
   return (
-    <form action={action} className="grid gap-4" noValidate data-testid="login-form">
+    <form action={action} onSubmit={onSubmit} className="grid gap-4" noValidate data-testid="login-form">
       {state?.error ? <Alert tone="error">{t(`errors.${state.error}`)}</Alert> : null}
       <input type="hidden" name="next" value={next} />
       <Field label={t("email")} name="email" type="email" autoComplete="email" required maxLength={254} />
