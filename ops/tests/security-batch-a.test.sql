@@ -9,6 +9,9 @@ begin;
 create or replace function pg_temp.ok(name text, cond boolean) returns void language plpgsql as $$
 begin if cond is not true then raise exception 'GAGAL: %', name; end if; raise notice 'LULUS  %', name; end $$;
 
+-- Uji memakai batas bawaan dan tanpa storage_public_base. Lingkungan sungguhan (staging) bisa sudah mengisinya; dihapus hanya
+-- di dalam transaksi ini (ROLLBACK di akhir mengembalikannya) agar hasil uji tidak bergantung pada konfigurasi lingkungan.
+delete from public.security_config where key in ('guest_rate_limits', 'storage_public_base');
 -- Supabase memberi hak tabel default ke authenticated; shim lokal tidak, jadi ditiru di sini (RLS tetap berlaku).
 grant select on public.invitations to authenticated;
 insert into auth.users (id, email) values ('a0000000-0000-4000-8000-000000000001', 'pemilik@uji.local'), ('a0000000-0000-4000-8000-000000000002', 'lain@uji.local');
