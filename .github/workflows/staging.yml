@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       phase:
-        description: "prepare = SQL + deploy fungsi; verify = MFA, backup/restore, batas Auth; captcha = uji CAPTCHA; secrets = pasang Server Key Sandbox ke fungsi; midtrans-pay = uji checkout/webhook (CAPTCHA harus mati); midtrans-verify = setelah Anda membayar manual; guestseed = buat 1 undangan uji + tamu (kedaluwarsa 2 hari) untuk uji browser; guestclean = hapus data itu; guestapi = uji sisi tamu lewat API staging (anon, data uji dihapus); guest = terapkan SQL fitur pelanggan + modul tamu lalu periksa hanya-baca (tabel, RLS, RPC, hak akses); content = terapkan SQL proteksi konten, deploy asset-url, uji perlindungan aset; dating = terapkan SQL lalu uji Cari Teman (API+Realtime+UI Chromium) di staging, CAPTCHA harus mati"
+        description: "prepare = SQL + deploy fungsi; golive = terapkan SQL (termasuk payment-go-live + reserved-slugs) lalu uji GO-LIVE pembayaran & Batch A dalam transaksi ROLLBACK + cek slug tercadang (hanya baca); verify = MFA, backup/restore, batas Auth; captcha = uji CAPTCHA; secrets = pasang Server Key Sandbox ke fungsi; midtrans-pay = uji checkout/webhook (CAPTCHA harus mati); midtrans-verify = setelah Anda membayar manual; guestseed = buat 1 undangan uji + tamu (kedaluwarsa 2 hari) untuk uji browser; guestclean = hapus data itu; guestapi = uji sisi tamu lewat API staging (anon, data uji dihapus); guest = terapkan SQL fitur pelanggan + modul tamu lalu periksa hanya-baca (tabel, RLS, RPC, hak akses); content = terapkan SQL proteksi konten, deploy asset-url, uji perlindungan aset; dating = terapkan SQL lalu uji Cari Teman (API+Realtime+UI Chromium) di staging, CAPTCHA harus mati"
         type: choice
-        options: [prepare, verify, captcha, secrets, midtrans-pay, midtrans-verify, fnlogs, replay, csp, dating, content, guest, guestapi, guestseed, guestclean]
+        options: [prepare, golive, verify, captcha, secrets, midtrans-pay, midtrans-verify, fnlogs, replay, csp, dating, content, guest, guestapi, guestseed, guestclean]
         required: true
       confirm:
         description: "Ketik persis: SAYA-YAKIN-INI-STAGING"
@@ -51,6 +51,20 @@ jobs:
           echo "versi server:"; psql "$DB_URL" -Atc "show server_version"
 
       # ---------------- prepare ----------------
+      # ---------------- golive ----------------
+      - name: "[golive] Terapkan SQL (idempoten) lalu uji dalam transaksi ROLLBACK"
+        if: inputs.phase == 'golive'
+        run: |
+          ops/stack/apply-sql.sh
+          for t in payment-go-live security-batch-a; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/$t.test.sql > /tmp/$t.log 2>&1 && echo "OK $t" || { echo "GAGAL $t"; grep -E "GAGAL|ERROR" /tmp/$t.log | head -5; exit 1; }
+          done
+      - name: "[golive] Status GO-LIVE & tabrakan slug tercadang (hanya baca)"
+        if: inputs.phase == 'golive'
+        run: |
+          psql "$DB_URL" -Atc "select 'payment_live_since diset: ' || (exists (select 1 from public.app_settings where key = 'payment_live_since'))::text"
+          psql "$DB_URL" -Atc "select 'invoice sandbox: ' || count(*) filter (where is_sandbox) || ', live: ' || count(*) filter (where not is_sandbox) from public.invoices" || true
+          psql "$DB_URL" -Atc "select 'slug bertabrakan dengan rute: ' || count(*) from public.invitations where lower(slug) = any (array['login','register','dashboard','admin','paket','pricing','template','templates','artikel','article','articles','api','auth','logout','reset-password','forgot-password','account','settings','checkout','invoice','editor','preview','create','payment','buat','pembayaran'])"
       - name: "[prepare] Terapkan SQL skema + jalankan ulang (idempoten)"
         if: inputs.phase == 'prepare'
         run: |
