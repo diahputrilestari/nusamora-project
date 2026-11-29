@@ -46,10 +46,10 @@ test("pergantian bahasa: / -> /en -> / tanpa pindah halaman", async ({ page }) =
 });
 
 test("hreflang dan canonical: id tanpa awalan, en berawalan", async ({ page }) => {
-  for (const [path, canonical] of [["/", /\/$/], ["/en", /\/en$/]] as const) {
+  for (const [path, canonical] of [["/", /:3000\/?$/], ["/en", /\/en$/]] as const) {
     await page.goto(path);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
-    await expect(page.locator('link[rel="alternate"][hreflang="id"]')).toHaveAttribute("href", /:3000\/?$|nusamora|localhost:3000$/);
+    await expect(page.locator('link[rel="alternate"][hreflang="id"]')).toHaveAttribute("href", /:3000\/?$/);
     await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute("href", /\/en$/);
   }
 });

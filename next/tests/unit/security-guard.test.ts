@@ -27,3 +27,10 @@ test("klien Supabase hanya dibuat lewat lib/supabase atau fitur undangan publik"
   const allowed = ["lib/supabase/client.ts", "lib/supabase/server.ts", "lib/supabase/middleware.ts", "features/invitations/public.ts"];
   for (const f of files) if (/create(Server|Browser)?Client\(\s*[a-z]/i.test(read(f)) && /@supabase\//.test(read(f))) assert.ok(allowed.includes(relative(SRC, f)), relative(SRC, f));
 });
+
+test("setiap page di grup terlindungi memanggil penjaga sendiri (layout bukan batas keamanan)", () => {
+  for (const f of files) {
+    const r = relative(SRC, f);
+    if (/^app\/\[locale\]\/\((dashboard|admin)\)\/.*page\.tsx$/.test(r)) assert.ok(/require(User|Admin)\(/.test(read(f)), r);
+  }
+});

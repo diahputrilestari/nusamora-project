@@ -33,7 +33,10 @@ e2e/                               Playwright + Supabase tiruan
 
 Aturan:
 - **Server Components bawaan.** Client Component hanya untuk interaksi (LoginForm, LanguageSwitcher, GuestPanel).
-- **Otorisasi di server.** Layout grup memanggil `requireUser` atau `requireAdmin` sebelum render. Database tetap penentu akhir (RLS, `has_perm`, `mfa_ok`). UI tersembunyi tidak dianggap pengaman.
+- **Otorisasi di server, di setiap halaman.**
+  - Layout grup memanggil `requireUser` atau `requireAdmin`, **dan setiap `page.tsx` serta Server Action terlindungi memanggilnya lagi**.
+  - Alasannya, Next merender layout dan halaman secara paralel. Uji e2e membuktikan redirect dari layout saja masih mengirim payload RSC halaman di badan respons 307. Aturan ini dijaga tes `security-guard`.
+  - Database tetap penentu akhir (RLS, `has_perm`, `mfa_ok`). UI tersembunyi tidak dianggap pengaman.
 - **Tanpa service role di Next.js.** Operasi istimewa tetap di Edge Functions. Tes `security-guard` gagal bila service role, Midtrans Server Key, atau `RATE_LIMIT_SALT` dirujuk di `src/`.
 - **Identitas server dari `auth.getUser()`**, tidak pernah dari `getSession()` (dijaga tes).
 - **Tanpa `dangerouslySetInnerHTML`** (dijaga tes).

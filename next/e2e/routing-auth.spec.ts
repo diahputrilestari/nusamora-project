@@ -64,7 +64,7 @@ test.describe("masuk", () => {
     await page.getByLabel("Email").fill("orang@uji.test");
     await page.getByLabel("Kata sandi").fill("salah-sekali");
     await page.getByRole("button", { name: "Masuk" }).click();
-    await expect(page.getByRole("alert")).toHaveText("Email atau kata sandi tidak cocok.");
+    await expect(page.getByTestId("login-form").getByRole("alert")).toHaveText("Email atau kata sandi tidak cocok.");
     expect(page.url()).not.toContain("salah-sekali");
     const t = (await calls(page)).filter((c) => c.fn === "auth_token");
     expect(t).toHaveLength(1); expect(t[0]!.args).toEqual({ email: "orang@uji.test", hasPassword: true });
@@ -75,7 +75,7 @@ test.describe("masuk", () => {
     await page.getByLabel("Email").fill("ratelimit@uji.test");
     await page.getByLabel("Password").fill("apa-saja-123");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toHaveText("Too many attempts. Please try again in a few minutes.");
+    await expect(page.getByTestId("login-form").getByRole("alert")).toHaveText("Too many attempts. Please try again in a few minutes.");
   });
 
   test("input tidak valid ditolak server tanpa memanggil Auth", async ({ page }) => {
@@ -83,7 +83,7 @@ test.describe("masuk", () => {
     await page.getByLabel("Email").fill("bukan-email");
     await page.getByLabel("Kata sandi").fill("123");
     await page.getByRole("button", { name: "Masuk" }).click();
-    await expect(page.getByRole("alert")).toContainText("Isi email yang valid");
+    await expect(page.getByTestId("login-form").getByRole("alert")).toContainText("Isi email yang valid");
     expect((await calls(page)).filter((c) => c.fn === "auth_token")).toHaveLength(0);
   });
 
