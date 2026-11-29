@@ -1,0 +1,211 @@
+name: production
+# Persiapan Supabase PRODUCTION untuk cutover Next.js (docs/migration/07-production-cutover.md). Hanya manual, wajib
+# persetujuan reviewer environment `production`, dan konfirmasi yang diketik. Rahasia hanya dari Environment Secrets;
+# tidak pernah dicetak. Tidak menyentuh pembayaran (MIDTRANS_*, payment_live_since) dan tidak menjalankan
+# security-batch-a-step2.sql.
+#
+# Secrets environment `production` (diisi pemilik):
+#   PRODUCTION_DB_URL                 string koneksi Postgres SESSION POOLER project ixzmogwaaajkyltcnwaf
+#                                     (postgresql://postgres.ixzmogwaaajkyltcnwaf:<password>@aws-…pooler.supabase.com:5432/postgres)
+#   PRODUCTION_SUPABASE_ACCESS_TOKEN  personal access token Supabase (fase functions & auth)
+#   BACKUP_PASSPHRASE                 passphrase enkripsi arsip backup (simpan juga di pengelola sandi Anda)
+#
+# Fase:
+#   preflight  hanya baca: identitas project, prasyarat, status SQL, tabrakan slug, data, secrets fungsi (nama saja), setelan Auth
+#   backup     pg_dump (public + auth.users/identities/mfa_factors), verifikasi arsip, artefak terenkripsi (30 hari)
+#   migrate    backup + verifikasi DULU, lalu security-batch-a (langkah 1) -> payment-go-live -> reserved-slugs (masing-masing satu transaksi), lalu verifikasi hanya-baca
+#   functions  RATE_LIMIT_SALT (dibuat hanya bila belum ada), ALLOWED_ORIGINS, deploy guest-submit, uji CORS + respons
+#   auth       Site URL + Redirect URLs (callback Next), cek CAPTCHA mati dan template email tanpa localhost/domain sementara
+#   verify     hanya baca: ringkasan akhir semua perubahan di atas
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "preflight | backup | migrate | functions | auth | verify"
+        type: choice
+        options: [preflight, backup, migrate, functions, auth, verify]
+        required: true
+      confirm:
+        description: "Ketik persis: SAYA-YAKIN-INI-PRODUCTION-NUSAMORA"
+        required: true
+      allowed_origins:
+        description: "ALLOWED_ORIGINS fungsi (fase functions). Domain utama PERTAMA."
+        default: "https://nusamora.com,https://www.nusamora.com"
+        required: false
+      include_www:
+        description: "Fase auth: tambahkan juga redirect https://www.nusamora.com/api/auth/callback**"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    env:
+      REF: ixzmogwaaajkyltcnwaf
+      SITE: https://nusamora.com
+      DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+      SUPABASE_DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.PRODUCTION_SUPABASE_ACCESS_TOKEN }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Pengaman (konfirmasi + identitas project, tanpa mencetak kredensial)
+        env: { CONFIRM: "${{ inputs.confirm }}", PHASE: "${{ inputs.phase }}" }
+        run: |
+          [ "$CONFIRM" = "SAYA-YAKIN-INI-PRODUCTION-NUSAMORA" ] || { echo "::error::konfirmasi salah"; exit 1; }
+          [ -n "$DB_URL" ] || { echo "::error::secret PRODUCTION_DB_URL kosong"; exit 1; }
+          case "$PHASE" in functions|auth|preflight|verify) [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::secret PRODUCTION_SUPABASE_ACCESS_TOKEN kosong"; exit 1; };; esac
+          case "$PHASE" in backup|migrate) [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::secret BACKUP_PASSPHRASE kosong"; exit 1; };; esac
+          python3 -I - <<'PY'
+          import os, sys, urllib.parse as u
+          p = u.urlsplit(os.environ["DB_URL"]); ref = os.environ["REF"]
+          user, host = (p.username or ""), (p.hostname or "")
+          ok = (user == f"postgres.{ref}" and host.endswith(".pooler.supabase.com")) or (host == f"db.{ref}.supabase.co")
+          if p.scheme not in ("postgres", "postgresql") or not ok:
+              print("::error::PRODUCTION_DB_URL bukan project " + ref[:4] + "… (pakai Session Pooler: user postgres.<ref>, host *.pooler.supabase.com, port 5432)"); sys.exit(1)
+          if host.endswith(".pooler.supabase.com") and p.port not in (5432, None):
+              print("::error::pakai Session Pooler port 5432 (bukan transaction pooler 6543)"); sys.exit(1)
+          print("Target dikonfirmasi: project " + ref[:4] + "… via " + ("session pooler" if "pooler" in host else "koneksi langsung"))
+          PY
+      - uses: actions/checkout@v4
+      - name: Klien PostgreSQL 17
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          psql "$DB_URL" -Atc "select 'koneksi OK: ' || current_database() || ', ' || split_part(version(), ' ', 2)"
+      - name: Supabase CLI (versi dipin)
+        if: inputs.phase == 'functions' || inputs.phase == 'preflight' || inputs.phase == 'verify'
+        uses: ./.github/actions/setup-supabase-cli
+        with:
+          version: "2.122.0"
+          sha256: "59ed066847b98d7461c60e9109d40cab6b9756177ce06ebb05b51338519f5136"
+
+      # ------------------------------------------------------------------ hanya baca
+      - name: "[preflight/verify] Prasyarat, status SQL, slug, data (hanya baca)"
+        if: inputs.phase == 'preflight' || inputs.phase == 'verify' || inputs.phase == 'migrate'
+        run: |
+          q() { psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "$1"; }
+          echo "== Prasyarat (harus semua t)"
+          q "select 'rsvps='||(to_regclass('public.rsvps') is not null)||' wishes='||(to_regclass('public.wishes') is not null)||' rl_hit='||(to_regprocedure('public.rl_hit(text,integer,integer,text)') is not null)||' app_settings='||(to_regclass('public.app_settings') is not null)||' save_invitation='||(to_regprocedure('public.save_invitation(uuid,text,date,jsonb)') is not null)||' slug_available='||(to_regprocedure('public.slug_available(text)') is not null)||' security_events='||(to_regclass('public.security_events') is not null)"
+          echo "== Status SQL (t = sudah diterapkan)"
+          q "select 'security-batch-a: guest_rsvp_submit='||(to_regprocedure('public.guest_rsvp_submit(text,text,text,text,text,integer,text,text)') is not null)||' media_url_ok di save_invitation='||(position('media_url_ok' in pg_get_functiondef('public.save_invitation(uuid,text,date,jsonb)'::regprocedure))>0)||' security_config='||(to_regclass('public.security_config') is not null)"
+          q "select 'payment-go-live: admin_payment_go_live='||(to_regprocedure('public.admin_payment_go_live()') is not null)||' kunci dikenal='||coalesce((select public.app_setting_known('payment_live_since'))::text,'?')" 2>/dev/null || echo "payment-go-live: belum (app_setting_known belum mengenal kunci / fungsi lama)"
+          q "select 'reserved-slugs: editor-3d dicadangkan='||(position('editor-3d' in pg_get_functiondef('public.slug_available(text)'::regprocedure))>0)"
+          q "select 'payment_live_since diset: '||exists(select 1 from public.app_settings where key='payment_live_since')"
+          echo "== Objek yang dipakai aplikasi Next + mesin undangan (harus: semua ada)"
+          q "select coalesce('RPC HILANG: '||string_agg(n, ', '), 'RPC lengkap') from unnest(array['create_invitation','get_public_invitation','get_template_themes','guest_stats','my_admin','my_payment','public_content','public_content_list','public_plans','save_invitation','set_invitation_theme','slug_available','guest_add','guest_delete','guest_mark_sent','wish_set_visible','set_wish_hidden','wish_delete','guest_open','list_wishes','prepare_checkout','admin_list_admins','has_perm']) n where not exists (select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname=n)"
+          q "select coalesce('TABEL HILANG: '||string_agg(n, ', '), 'tabel lengkap') from unnest(array['guestbook_entries','invitation_guests','invitation_rsvps','invitations','invoices','payments','profiles','rsvps','templates','wishes','app_settings','live_venues']) n where to_regclass('public.'||n) is null"
+          echo "== Tabrakan slug dengan rute (harus 0)"
+          q "select count(*)||' slug: '||coalesce(string_agg(slug, ', '),'-') from public.invitations where lower(slug) = any (array['admin','akun','masuk','daftar','lupa-password','atur-password','live','assets','api','template','templates','buat','editor','dashboard','login','register','logout','harga','fitur','bantuan','help','support','nusamora','www','app','static','undangan','invoice','tutorial','affiliate','robots','sitemap','favicon','kebijakan-privasi','syarat-layanan','paket','pricing','artikel','article','articles','auth','reset-password','forgot-password','account','settings','checkout','preview','create','payment','pembayaran','admin-keamanan','cari-teman','konten','info','portofolio','syarat-ketentuan','assets-signature','prerender','next','editor-3d','legacy-admin','legacy-editor'])"
+          echo "== Data (angka saja)"
+          q "select 'pengguna: '||count(*) from auth.users"
+          q "select 'undangan: '||count(*)||' (aktif '||count(*) filter (where status='aktif')||')' from public.invitations"
+          q "select 'invoice: sandbox '||count(*) filter (where is_sandbox)||', live '||count(*) filter (where not is_sandbox) from public.invoices" 2>/dev/null || true
+          q "select 'admin aktif: '||count(*) filter (where active)||' (super_admin '||count(*) filter (where active and role='super_admin')||')' from public.admin_users" 2>/dev/null || true
+          q "select 'rsvps: '||count(*)||', wishes: '||(select count(*) from public.wishes) from public.rsvps"
+      - name: "[preflight] Secrets fungsi (nama saja), daftar fungsi, setelan Auth (ringkas)"
+        if: inputs.phase == 'preflight' || inputs.phase == 'verify'
+        run: |
+          supabase secrets list --project-ref "$REF" 2>/dev/null | awk 'NR>2{print $1}' | grep -E "^(ALLOWED_ORIGINS|RATE_LIMIT_SALT|MIDTRANS_IS_PRODUCTION|MIDTRANS_SERVER_KEY|MIDTRANS_SIGNATURE_KEY)$" | sed 's/^/ada secret: /' || true
+          supabase functions list --project-ref "$REF" 2>/dev/null | awk -F'|' 'NR>2{gsub(/ /,"",$3); gsub(/ /,"",$4); if($3!="") print "fungsi: "$3" status="$4}' || true
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/config/auth" -o /tmp/auth.json
+          jq -r '"site_url: \(.site_url)", "redirect allow list: \(.uri_allow_list // "")", "captcha aktif: \(.security_captcha_enabled // false)", "template konfirmasi memuat localhost/hostingersite: \((.mailer_templates_confirmation_content // "") | test("localhost|hostingersite"))", "template reset memuat localhost/hostingersite: \((.mailer_templates_recovery_content // "") | test("localhost|hostingersite"))"' /tmp/auth.json
+
+      # ------------------------------------------------------------------ backup (juga langkah pertama migrate)
+      - name: "[backup/migrate] Backup database + verifikasi arsip"
+        if: inputs.phase == 'backup' || inputs.phase == 'migrate'
+        run: |
+          umask 077; P="$RUNNER_TEMP/pass"; printf '%s' "$BACKUP_PASSPHRASE" > "$P"
+          BACKUP_DIR="$RUNNER_TEMP/backups" BACKUP_PASSPHRASE_FILE="$P" BACKUP_KEEP=5 bash ops/backup/backup-db.sh
+          F=$(ls -1t "$RUNNER_TEMP"/backups/nusamora-db-*.tar.enc | head -1)
+          ( cd "$RUNNER_TEMP/backups" && sha256sum -c "$(basename "$F").sha256" )
+          # verifikasi: dekripsi, checksum isi, baca SELURUH arsip (dekompresi semua data), pastikan tabel inti ada datanya di TOC
+          V="$RUNNER_TEMP/verify"; mkdir -p "$V"
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$F" -out "$V/b.tar" -pass "file:$P"; tar -xf "$V/b.tar" -C "$V"; D=$(find "$V" -name public.dump -printf '%h\n' | head -1)
+          ( cd "$D" && sha256sum -c SHA256SUMS )
+          pg_restore -f /dev/null "$D/public.dump" && pg_restore -f /dev/null "$D/authstorage.dump"
+          for t in invitations profiles invoices payments rsvps wishes app_settings; do pg_restore -l "$D/public.dump" | grep -q "TABLE DATA public $t " && echo "TOC berisi data: $t" || { echo "::error::data tabel $t tidak ada di backup"; exit 1; }; done
+          pg_restore -l "$D/authstorage.dump" | grep -c "TABLE DATA auth" | sed 's/^/tabel auth di backup: /'
+          rm -rf "$V" "$P"; echo "BACKUP_FILE=$F" >> "$GITHUB_ENV"; ls -l "$F"
+      - name: "[backup/migrate] Simpan backup terenkripsi sebagai artefak (30 hari) — unduh dan simpan di tempat Anda"
+        if: inputs.phase == 'backup' || inputs.phase == 'migrate'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nusamora-production-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/backups/
+          retention-days: 30
+          if-no-files-found: error
+
+      # ------------------------------------------------------------------ migrasi
+      - name: "[migrate] SQL production berurutan (masing-masing satu transaksi; berhenti di galat pertama)"
+        if: inputs.phase == 'migrate'
+        run: |
+          for f in security-batch-a payment-go-live reserved-slugs; do
+            echo "== $f"
+            rc=0; psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "backend/$f.sql" > "$RUNNER_TEMP/$f.log" 2>&1 || rc=$?
+            grep -vE "NOTICE" "$RUNNER_TEMP/$f.log" | sed -E 's#postgres(ql)?://[^ ]*#<disamarkan>#g' | head -20 || true
+            [ "$rc" -eq 0 ] || { echo "::error::$f GAGAL rc=$rc (transaksi berkas ini dibatalkan; berkas sebelumnya tetap terpasang). Backup ada di artefak run ini."; exit 1; }
+            echo "OK $f"
+          done
+      - name: "[migrate/verify] Verifikasi hasil (hanya baca)"
+        if: inputs.phase == 'migrate' || inputs.phase == 'verify'
+        run: |
+          q() { psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "$1"; }
+          q "select 'guest_rsvp_submit='||(to_regprocedure('public.guest_rsvp_submit(text,text,text,text,text,integer,text,text)') is not null)||' guest_wish_submit='||(to_regprocedure('public.guest_wish_submit(text,text,text,text,text,text)') is not null)||' owner_rsvp_delete='||(to_regprocedure('public.owner_rsvp_delete(uuid)') is not null)"
+          q "select 'save_invitation memakai media_url_ok='||(position('media_url_ok' in pg_get_functiondef('public.save_invitation(uuid,text,date,jsonb)'::regprocedure))>0)"
+          q "select 'kolom edit_token_hash tidak terbaca authenticated='||(not has_column_privilege('authenticated','public.rsvps','edit_token_hash','SELECT'))||', guest_name terbaca='||has_column_privilege('authenticated','public.rsvps','guest_name','SELECT')"
+          q "select 'submit_rsvp lama (vanilla) masih ada='||(to_regprocedure('public.submit_rsvp(text,text,text,integer,text)') is not null)||', anon boleh='||has_function_privilege('anon','public.submit_rsvp(text,text,text,integer,text)','EXECUTE')"
+          q "select 'payment_live_since dikenal='||public.app_setting_known('payment_live_since')||', diset='||exists(select 1 from public.app_settings where key='payment_live_since')"
+          q "select 'slug_available mencadangkan editor-3d='||(position('editor-3d' in pg_get_functiondef('public.slug_available(text)'::regprocedure))>0)"
+
+      # ------------------------------------------------------------------ Edge Function guest-submit
+      - name: "[functions] Secrets fungsi + deploy guest-submit (fungsi pembayaran TIDAK diubah)"
+        if: inputs.phase == 'functions'
+        env: { ORIGINS: "${{ inputs.allowed_origins }}" }
+        run: |
+          psql "$DB_URL" -Atc "select to_regprocedure('public.guest_rsvp_submit(text,text,text,text,text,integer,text,text)') is not null" | grep -q t || { echo "::error::jalankan fase migrate dulu (guest_rsvp_submit belum ada)"; exit 1; }
+          first=$(echo "$ORIGINS" | cut -d, -f1 | tr -d ' ')
+          [ "$first" = "$SITE" ] || { echo "::error::origin pertama harus $SITE"; exit 1; }
+          echo "$ORIGINS" | tr ',' '\n' | grep -vqE '^\s*https://[a-z0-9.-]+\s*$' && { echo "::error::format ALLOWED_ORIGINS"; exit 1; } || true
+          P="$RUNNER_TEMP/sbproj"; mkdir -p "$P" && cd "$P" && supabase init --force >/dev/null
+          cp -r "$GITHUB_WORKSPACE/supabase/functions" supabase/
+          grep -A1 '^\[functions\.' "$GITHUB_WORKSPACE/supabase/config.toml" | grep -v '^--' >> supabase/config.toml
+          names=$( (supabase secrets list --project-ref "$REF" -o json 2>/dev/null | jq -r '.[].name') || supabase secrets list --project-ref "$REF" | awk -F'|' 'NR>2{gsub(/ /,"",$1); print $1}' )
+          [ -n "$names" ] || { echo "::error::daftar secrets fungsi tidak terbaca; berhenti agar RATE_LIMIT_SALT yang ada tidak tertimpa"; exit 1; }
+          if echo "$names" | grep -qx RATE_LIMIT_SALT; then echo "RATE_LIMIT_SALT sudah ada: tidak diubah"; else
+            supabase secrets set --yes --project-ref "$REF" RATE_LIMIT_SALT="$(openssl rand -base64 32)" >/dev/null && echo "RATE_LIMIT_SALT dibuat (acak, tidak dicetak)"; fi
+          supabase secrets set --yes --project-ref "$REF" ALLOWED_ORIGINS="$ORIGINS" >/dev/null && echo "ALLOWED_ORIGINS diset ($(echo "$ORIGINS" | tr ',' ' '))"
+          supabase functions deploy guest-submit --yes --project-ref "$REF" --use-api --no-verify-jwt
+          supabase functions list --project-ref "$REF" | grep -E "guest-submit|midtrans" || true
+      - name: "[functions] Uji CORS dan respons guest-submit (tanpa menulis data)"
+        if: inputs.phase == 'functions' || inputs.phase == 'verify'
+        run: |
+          U="https://$REF.supabase.co/functions/v1/guest-submit"
+          for o in "$SITE" "https://evil.example"; do
+            h=$(curl -s -o /dev/null -D - -X OPTIONS -H "Origin: $o" -H "Access-Control-Request-Method: POST" "$U" | tr -d '\r' | grep -i '^access-control-allow-origin:' | cut -d' ' -f2-)
+            echo "preflight Origin $o -> allow-origin: ${h:-<tidak ada>}"
+          done
+          # slug tidak ada -> fungsi harus menjawab JSON galat terkendali (bukan 500 konfigurasi); tidak ada baris yang ditulis
+          r=$(curl -s -w ' HTTP%{http_code}' -X POST -H "Origin: $SITE" -H "Content-Type: application/json" -d '{"action":"rsvp","slug":"uji-tidak-ada-cutover","name":"Uji","attendance":"hadir","pax":1}' "$U")
+          echo "POST slug tidak ada -> $r"
+          echo "$r" | grep -q "HTTP5" && { echo "::error::guest-submit menjawab 5xx (cek ALLOWED_ORIGINS/RATE_LIMIT_SALT/SQL)"; exit 1; } || true
+
+      # ------------------------------------------------------------------ Supabase Auth
+      - name: "[auth] Site URL + Redirect URLs callback Next (CAPTCHA tidak diubah)"
+        if: inputs.phase == 'auth'
+        env: { WWW: "${{ inputs.include_www }}" }
+        run: |
+          A="https://api.supabase.com/v1/projects/$REF/config/auth"
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$A" -o /tmp/before.json
+          [ "$(jq -r '.security_captcha_enabled // false' /tmp/before.json)" = "false" ] || echo "::warning::CAPTCHA Supabase AKTIF: login Next akan gagal sampai NEXT_PUBLIC_TURNSTILE_SITE_KEY diisi. Matikan di Dashboard > Auth > Bot and Abuse Protection (tidak diubah otomatis)."
+          # Callback mengirim ?next=…, jadi pola harus mengizinkan query (pencocokan glob GoTrue atas URL lengkap).
+          NEW="$SITE/api/auth/callback**"; [ "$WWW" = "true" ] && NEW="$NEW,https://www.nusamora.com/api/auth/callback**"
+          KEEP=$(jq -r '.uri_allow_list // ""' /tmp/before.json | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' | grep -vE 'localhost|127\.0\.0\.1|hostingersite' || true)
+          LIST=$(printf '%s\n%s\n' "$KEEP" "$(echo "$NEW" | tr ',' '\n')" | grep -v '^$' | awk '!s[$0]++' | paste -sd, -)
+          jq -n --arg s "$SITE" --arg l "$LIST" '{site_url: $s, uri_allow_list: $l}' > /tmp/patch.json
+          curl -fsS -X PATCH -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/patch.json "$A" -o /tmp/after.json
+          jq -r '"site_url: \(.site_url)", "redirect allow list: \(.uri_allow_list)"' /tmp/after.json
+          jq -r '"template konfirmasi memuat localhost/hostingersite: \((.mailer_templates_confirmation_content // "") | test("localhost|hostingersite"))", "template reset memuat localhost/hostingersite: \((.mailer_templates_recovery_content // "") | test("localhost|hostingersite"))", "template memakai {{ .ConfirmationURL }}: konfirmasi=\((.mailer_templates_confirmation_content // "{{ .ConfirmationURL }}") | test("ConfirmationURL")) reset=\((.mailer_templates_recovery_content // "{{ .ConfirmationURL }}") | test("ConfirmationURL"))"' /tmp/after.json
