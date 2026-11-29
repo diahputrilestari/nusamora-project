@@ -1,0 +1,111 @@
+{
+  "generated_at": "2026-11-29T02:30:59.494Z",
+  "sri": {
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js": "sha384-KX6Y/AMIv9qA8TLCDul2JatZWeyrJVgj3Xu/0r30Nr05xO8md1+wHAgtdsRV9LoE",
+    "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js": "sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu",
+    "https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js": "sha384-Ftcjj/GNLxPvzNDftO/oryXB9aGxsGZY9JGqsXG0uUKgQDl9RfDgsx9NJ/4IVNPe",
+    "https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js": "sha384-J8C0MvgX4WP58J4N2W99vCKd2J6z99ynOJ5bEfE6jeP7kVTW1drYtv/jzrxM5jbm"
+  },
+  "vendor": {
+    "assets/vendor/three@0.169.0/build/three.module.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "integrity": "sha384-qOubuRxWZ0I7rXTjcuhcKNHKvPM7q0ztN8/82sJnxnyKS0OXTeB5FsIcysc2T9EY"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/controls/OrbitControls.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js",
+      "integrity": "sha384-aJoe4qqS/DgF2jh9njAuvA6QIveJYoCuYOfYjdFY8P3eawzmc9bEQ40jq2TvOyuP"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/loaders/DRACOLoader.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/DRACOLoader.js",
+      "integrity": "sha384-JXQZO/R0iwDZEGdxk3JbWoAzs35LfUvP7bmWw71AII5McToVZHJhsRVwOzYs54th"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/loaders/GLTFLoader.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js",
+      "integrity": "sha384-VoIGt4hjsBN2DcfqRsMnLLSUBl1bpLaVmkZ4MO/qESaCNDuISU6ScEtXt1/j3IyF"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/objects/Water.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/objects/Water.js",
+      "integrity": "sha384-b2DK7E3v9WMsIsU4WKc6WEAO/EAEvFSOt75ibrQByZCGSlLFJPtsWHp5xFhvXkT+"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/BokehPass.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/BokehPass.js",
+      "integrity": "sha384-Nn0RmEiaTdiSqQqjBV9MhML63mrtaDotlDUJMGkkHWxwYdFzCq2BjhgsUWshL5jJ"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js",
+      "integrity": "sha384-L+Ns9skCAqjab7aG8LH5VLknBCoENW7p37sOj39jnITwlWZFabWc29JwzgYf6ygy"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/OutputPass.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/OutputPass.js",
+      "integrity": "sha384-pAQ55aG4oXjA92n2goVLMWU14Ik/bNUs29MfxOM6meGyGzTJoFm7WxEU0D0SqsNI"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/RenderPass.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/RenderPass.js",
+      "integrity": "sha384-JBzMcXwTgF2e9tw3AU4+jg+nVDdl7hTHlT0C5qZVa/1DUUe/KIm4L3e2jorIH28/"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/ShaderPass.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/ShaderPass.js",
+      "integrity": "sha384-zetU6HhR/vTtgSvnS9DE+GQPZhVT/ZOSLa/1+DSM6rkM9hvBgQWr9bCEosZt93ch"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js",
+      "integrity": "sha384-NLbvCtTvm5zjFCKW1mFWUjcnFLVOn258z3hKOAoYCXJ1DtQO54I+x5LPquFbIig+"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/utils/BufferGeometryUtils.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/utils/BufferGeometryUtils.js",
+      "integrity": "sha384-wOjwauvHlJO7K6APr7FmMGH2nupQa3Ndzas9bJZhsAMOK055efJud8ns4aYmASKv"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/Pass.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/Pass.js",
+      "integrity": "sha384-gSqIFh8vMmp1veyOysIS3KPVUl/A5JPefYvW4b89OeYeW0bwkrjN7qcC1h0XJK/K"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/shaders/BokehShader.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/BokehShader.js",
+      "integrity": "sha384-As1skKWkcI7eWCAisg4AV2nHjz8zH2ma2ZuJs2yTyhM5Wg8wq6WMgvAUhp/8GPn8"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/shaders/CopyShader.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/CopyShader.js",
+      "integrity": "sha384-kzVlcj2amFaRNIWZ5zE0PmIN+QTNWWvrgKk31S8N/7w0nf7Qq3xqxHRLbD2UPPSl"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/postprocessing/MaskPass.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/MaskPass.js",
+      "integrity": "sha384-SDM80tiGflO8UDV/QzR/mASjcc/+wF7KfRVFNHJUIPcTctwoPI8GoWVTlccZw7V4"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/shaders/OutputShader.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/OutputShader.js",
+      "integrity": "sha384-CdpJL3xlIkjJQAbzgyazSoOx+/oBcwUCsBVSU25SKy8/PEdYEn24U+4mnmx3R4YX"
+    },
+    "assets/vendor/three@0.169.0/examples/jsm/shaders/LuminosityHighPassShader.js": {
+      "source": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/shaders/LuminosityHighPassShader.js",
+      "integrity": "sha384-a6qrIDfNt1Ss7Z4VtgMalz9gq8H/Up3lSSf1Agc4HRaDMvNd9eP9k7DckAv5JxQF"
+    },
+    "assets/vendor/gsap@3.12.5/index.js": {
+      "source": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js",
+      "integrity": "sha384-CXonANN5Q5Pae0kOCXGnbY2891Skh1oEA3KdyFrgl5A+9HbgTfL39dJzkIbDN/y8"
+    },
+    "assets/vendor/gsap@3.12.5/gsap-core.js": {
+      "source": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/gsap-core.js",
+      "integrity": "sha384-d/PONh1ojx/VUJmS92jjYDCUi27sTJb2pr/fW968L/6BGtY6S+nIwHrNIHXb0KXg"
+    },
+    "assets/vendor/gsap@3.12.5/CSSPlugin.js": {
+      "source": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/CSSPlugin.js",
+      "integrity": "sha384-u9cCh3M4Pyp4P94iu/HWINu6NfBEOEcvV5snsVNVGc1HXbGfe7u0T6D/FLTKmhoH"
+    },
+    "assets/vendor/zustand@4.5.5/esm/vanilla.mjs": {
+      "source": "https://cdn.jsdelivr.net/npm/zustand@4.5.5/esm/vanilla.mjs",
+      "integrity": "sha384-z0cOK6RqYkdBatHPX70sClbEe7+XGF6c2iKHOZUNQIvsbG3pwy5GO+K3+U1VQbOE"
+    },
+    "assets/vendor/draco/1.5.7/draco_decoder.js": {
+      "source": "https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.js",
+      "integrity": "sha384-3DQexLPnkBdFFE1U9gvo9niQmvuu89oik2E1nNhUc/rLxm3lKWMeqDNrEI1pMUi7"
+    },
+    "assets/vendor/draco/1.5.7/draco_decoder.wasm": {
+      "source": "https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.wasm",
+      "integrity": "sha384-YJ9IuXR3FVb2aCHO4orQojzp8Rvg2YNDvEXynouROlFrvx47W1TtUJL64jmaQSgY"
+    },
+    "assets/vendor/draco/1.5.7/draco_wasm_wrapper.js": {
+      "source": "https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_wasm_wrapper.js",
+      "integrity": "sha384-omhL1Vj0Gp0S1OtPFh1jdo0fXv+KQnJSbyL2Y15Nh57a1AnkQm4N4DeLvBH4Apcp"
+    }
+  }
+}
