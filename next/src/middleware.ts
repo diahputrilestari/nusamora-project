@@ -48,6 +48,13 @@ function alignHost(response: NextResponse, request: NextRequest) {
   }
 }
 
+/** Redirect 308 ber-Location relatif (konstruktor NextResponse menolak Location relatif, jadi diganti setelahnya). */
+function relRedirect(request: NextRequest, to: string) {
+  const r = NextResponse.redirect(new URL(to, request.nextUrl), 308);
+  r.headers.set("location", to);
+  return r;
+}
+
 export default async function middleware(request: NextRequest) {
   // Karakter khusus di alamat (%27, |, ^, dst.) membuat Next 15 + next-intl macet pada proxy internal; ditolak lebih awal.
   if (!OK_PATH.test(request.nextUrl.pathname)) return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -56,14 +63,14 @@ export default async function middleware(request: NextRequest) {
   const legacy = legacyStatic(path);
   if (legacy) {
     if (legacy.type === "notfound") return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-    if (legacy.type === "redirect") return new NextResponse(null, { status: 308, headers: { Location: legacy.to + search } });
+    if (legacy.type === "redirect") return relRedirect(request, legacy.to + search);
     const r = NextResponse.rewrite(new URL(legacy.to + search, request.nextUrl));
     r.headers.set(cspHeaderName(), legacyCsp());
     return r;
   }
   // skipTrailingSlashRedirect aktif (alamat folder build 3D wajib bergaris miring), jadi garis miring akhir halaman
   // aplikasi dibuang di sini, setara perilaku bawaan Next. Location relatif agar tidak mengarah ke host internal.
-  if (path.length > 1 && path.endsWith("/")) return new NextResponse(null, { status: 308, headers: { Location: (path.replace(/\/+$/, "") || "/") + search } });
+  if (path.length > 1 && path.endsWith("/")) return relRedirect(request, (path.replace(/\/+$/, "") || "/") + search);
   const nonce = makeNonce(), csp = buildCsp(nonce);
   const response = intl(request);
   alignHost(response, request);
@@ -74,7 +81,8 @@ export default async function middleware(request: NextRequest) {
   const jar = new Map(request.cookies.getAll().map((c) => [c.name, c.value] as const));
   for (const c of response.cookies.getAll()) { if (c.value) jar.set(c.name, c.value); else jar.delete(c.name); }
   const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-  setRequestHeaders(response, request, { "x-nonce": nonce, [cspHeaderName()]: csp, ...(cookie ? { cookie } : {}) });
+  // x-return-to: tujuan kembali setelah login untuk layout terlindung (layout tidak tahu path); dibersihkan safeNextPath.
+  setRequestHeaders(response, request, { "x-nonce": nonce, "x-return-to": path + search, [cspHeaderName()]: csp, ...(cookie ? { cookie } : {}) });
   response.headers.set(cspHeaderName(), csp);
   return response;
 }

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { Alert } from "@/components/ui/Alert";
 import { requireAdmin } from "@/lib/auth/session";
@@ -9,7 +10,7 @@ import { hrefFor, toLocale } from "@/lib/routing/routes";
  */
 export default async function AdminLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const locale = toLocale((await params).locale);
-  const ctx = await requireAdmin(locale, hrefFor("/admin", locale));
+  const ctx = await requireAdmin(locale, (await headers()).get("x-return-to") ?? hrefFor("/admin", locale));
   const t = await getTranslations("admin");
   if (ctx.mfaNeeded) {
     return (

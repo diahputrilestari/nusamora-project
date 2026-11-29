@@ -20,17 +20,17 @@ test.describe("resolusi rute", () => {
     expect(slugs).toEqual([]);
   });
 
-  test("undangan /en/<slug> memakai bahasa Inggris", async ({ page }) => {
+  test("undangan /en/<slug> melayani undangan yang sama (isi dan mesin undangan berbahasa Indonesia)", async ({ page }) => {
     expect((await page.goto("/en/uji-undangan"))?.status()).toBe(200);
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.getByTestId("undangan-judul")).toHaveText("Dewi & Raka");
+    await expect(page.locator("html")).toHaveAttribute("lang", "id");
+    await expect(page.locator("#cv-nm")).toContainText("Dewi");
   });
 
   test("foto sampul dari host asing tidak dimuat (A3)", async ({ page }) => {
     const ext: string[] = []; page.on("request", (r) => { if (r.url().includes("evil.example")) ext.push(r.url()); });
     await page.goto("/foto-asing");
-    await expect(page.getByTestId("undangan-judul")).toHaveText("Foto & Asing");
-    await expect(page.locator("article img")).toHaveCount(0);
+    await expect(page.locator("#cv-nm")).toContainText("Asing");
+    await expect(page.locator('img[src*="evil.example"]')).toHaveCount(0);
     expect(ext).toEqual([]);
   });
 

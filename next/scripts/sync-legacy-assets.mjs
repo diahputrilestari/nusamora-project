@@ -31,7 +31,7 @@ const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
 if (key && /service_role|sb_secret_/.test(key)) { console.error("[sync-legacy-assets] Kunci bukan anon/publishable. Dihentikan."); process.exit(1); }
 
 writeFileSync(join("public", "assets", "config.js"), `/* DIBUAT OTOMATIS saat build Next (scripts/sync-legacy-assets.mjs) dari env NEXT_PUBLIC_*. Jangan diedit.
-   Hanya nilai publik (URL + anon/publishable key, dilindungi RLS). Tidak ada service_role. */
+   Hanya nilai publik (URL + anon/publishable key, dilindungi RLS); tidak ada kunci rahasia. */
 (function (w) {
   "use strict";
   var URL_ = ${JSON.stringify(url)}, KEY = ${JSON.stringify(key)};

@@ -30,7 +30,7 @@ test.describe("undangan publik /[slug] (mesin 2D)", () => {
     await expect(page.locator(".cv-mode")).toHaveCount(0); // mode live, bukan pratinjau
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
-    await expect(page).toHaveTitle(/Dewi & Raka/);
+    await expect(page).toHaveTitle(/Raka & Dewi|Dewi & Raka/); // judul diperbarui mesin setelah render
     const c = await calls(page);
     expect(c.filter((x) => x.fn === "get_public_invitation").every((x) => x.apikey === "anon-e2e")).toBe(true);
   });
@@ -70,7 +70,7 @@ test.describe("undangan publik /[slug] (mesin 2D)", () => {
   test("konten berbahaya dirender sebagai teks di judul halaman dan sampul; foto/tautan non-https dibuang", async ({ page }) => {
     await page.goto("/xss-undangan");
     await expect(page.locator("#cv-nm")).toContainText("<img src=x onerror=window.__xss=1>");
-    expect(await page.title()).toContain("<img src=x");
+    expect(await page.title()).toContain("<img src=x"); // teks, bukan elemen
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
     await expect(page.locator('img[src^="javascript:"], a[href^="javascript:"]')).toHaveCount(0);
