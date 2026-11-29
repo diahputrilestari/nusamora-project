@@ -59,9 +59,8 @@ test("foto: unggah sampul + galeri ke Storage milik pengguna, hapus foto galeri"
   expect(ph.gallery).toHaveLength(2);
   await page.getByRole("button", { name: "Hapus foto 1" }).click();
   await expect(page.getByTestId("gallery").locator("li")).toHaveCount(1);
-  await saved(page);
+  await expect.poll(async () => (await saves(page)).at(-1)!.args.p_content!.photos.gallery.length, { timeout: 10_000 }).toBe(1);
   await expect.poll(async () => (await calls(page)).filter((c) => c.fn === "storage_delete").length).toBe(1);
-  expect((await saves(page)).at(-1)!.args.p_content!.photos.gallery).toHaveLength(1);
   // berkas bukan gambar ditolak di klien
   await page.getByTestId("cover-input").setInputFiles({ name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("halo") });
   await expect(page.getByTestId("sec-photos").getByRole("alert")).toHaveText("Hanya PNG, JPG, atau WebP.");
@@ -95,7 +94,7 @@ test("publikasi: data belum lengkap ditahan di klien; lengkap -> Edge Function c
 test("publikasi ditolak server (data_belum_lengkap) -> pesan + daftar kekurangan", async ({ page }) => {
   await login(page);
   await page.goto(`/editor?id=${ID_INCOMPLETE}`);
-  await page.getByLabel("Nama acara").fill("Seminar AI"); await page.getByLabel("Jam mulai").fill("09:00"); await page.getByLabel("Nama lokasi").fill("Aula");
+  await page.getByLabel("Nama acara", { exact: true }).fill("Seminar AI"); await page.getByLabel("Jam mulai").fill("09:00"); await page.getByLabel("Nama lokasi").fill("Aula");
   await page.getByTestId("cover-input").setInputFiles({ name: "s.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByTestId("cover-preview")).toHaveAttribute("data-has", "1");
   await page.getByTestId("gallery-input").setInputFiles({ name: "g.png", mimeType: "image/png", buffer: PNG });
@@ -117,7 +116,7 @@ test("akses: undangan orang lain 404; menunggu pembayaran terkunci; Signature me
   await expect(page.getByTestId("pkg-notice")).toBeVisible();
   await expect(page.getByTestId("sec-design")).toHaveCount(0);
   await page.getByLabel("Nama yang berulang tahun").fill("Sinta Ayu");
-  await saved(page);
+  await expect.poll(async () => (await saves(page)).length, { timeout: 10_000 }).toBeGreaterThan(0);
   const last = (await saves(page)).at(-1)!;
   expect(last.args.p_content).toMatchObject({ names: { a: "Sinta Ayu" }, scene: { preset: "pura" }, camera: { speed: 3 } });
   expect(last.args.p_content).not.toHaveProperty("design2d");
@@ -147,4 +146,11 @@ test("dashboard: tautan ubah dan bayar", async ({ page }) => {
   const t = page.getByTestId("my-invitations");
   await expect(t.getByRole("link", { name: "Bayar" })).toHaveAttribute("href", "/pembayaran?order_id=NM-ORDER-2222");
   await expect(t.getByRole("link", { name: "Ubah" }).first()).toHaveAttribute("href", /\/editor\?id=/);
+});
+
+test("halaman privat yang tidak ada mengembalikan HTTP 404 sungguhan (tanpa soft-404 dari loading.tsx)", async ({ page, request }) => {
+  await login(page);
+  const r = await page.request.get("/editor?id=99999999-9999-4999-8999-999999999999");
+  expect(r.status()).toBe(404);
+  expect((await request.get("/pembayaran?order_id=NM-PAID-0001", { maxRedirects: 0 })).status()).toBe(307);
 });
