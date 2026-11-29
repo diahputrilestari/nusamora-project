@@ -50,10 +50,17 @@ const manifest = JSON.parse(readFileSync(`${B}/${stDir}/MANIFEST.json`, "utf8"))
 check("manifest Storage memuat semua berkas seed", manifest.files.length >= files.length, `${manifest.files.length} vs ${files.length}`);
 check("enkripsi: arsip DB tidak berisi teks email pengguna", !readFileSync(`${B}/${enc}`).includes(Buffer.from("@uji.nusamora.test")));
 const wrong2 = sh(`${OPS}backup/restore-db.sh`, [`${B}/${enc}`, DB, "--yes-overwrite"], { BACKUP_PASSPHRASE_FILE: `${WORK}/wrong.txt` });
-check("passphrase salah -> restore ditolak SEBELUM menyentuh database", wrong2.code !== 0 && (await svc.from("profiles").select("id", { count: "exact", head: true })).count >= 26, wrong2.out.slice(-200));
+// backup_log mencatat aktivitas backup/restore itu sendiri (restore-db.sh menambah baris 'restore'); diverifikasi terpisah di bawah
+const strip = (t) => t.split("\n").filter((l) => !/^public\.(security_events|rate_limits|backup_log)\|/.test(l)).join("\n");
+// "tidak menyentuh database" dibuktikan dengan sidik jari SELURUH tabel langsung dari Postgres (bukan hitungan lewat API)
+const untouched = (label) => { const fp = sh(`${OPS}backup/integrity.sh`, [DB]); const d = strip(before.out).split("\n").filter((l, i) => l !== strip(fp.out).split("\n")[i]); return { ok: fp.code === 0 && d.length === 0, detail: fp.code !== 0 ? fp.out.slice(-200) : d.slice(0, 3).join(" || ") }; };
+const u1 = untouched("passphrase");
+check("passphrase salah -> restore ditolak (dekripsi gagal)", wrong2.code !== 0 && /bad decrypt/i.test(wrong2.out), wrong2.out.slice(-200));
+check("passphrase salah -> database TIDAK tersentuh (sidik jari semua tabel identik)", u1.ok, u1.detail);
 // checksum: arsip rusak ditolak
 const bad = `${WORK}/rusak.tar.enc`; const buf = readFileSync(`${B}/${enc}`); buf[200] ^= 0xff; writeFileSync(bad, buf); writeFileSync(`${bad}.sha256`, readFileSync(`${B}/${enc}.sha256`, "utf8").replace(/ .*/, "  rusak.tar.enc\n"));
 const rb = sh(`${OPS}backup/restore-db.sh`, [bad, DB, "--yes-overwrite"], { BACKUP_PASSPHRASE_FILE: `${WORK}/pass.txt` }); check("arsip rusak ditolak oleh SHA-256", rb.code !== 0 && /FAILED|gagal|checksum/i.test(rb.out), rb.out.slice(-200));
+const u2 = untouched("rusak"); check("arsip rusak -> database TIDAK tersentuh (sidik jari semua tabel identik)", u2.ok, u2.detail);
 const dirBytes = (d) => readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).reduce((a, e) => a + statSync(`${e.parentPath || e.path}/${e.name}`).size, 0);
 const sizes = { db_backup_bytes: statSync(`${B}/${enc}`).size, storage_backup_bytes: dirBytes(`${B}/${stDir}`) };
 
@@ -72,8 +79,6 @@ const m = rst.out.match(/cocok=(\d+) gagal=(\d+)/);
 // ---- verifikasi
 const after = sh(`${OPS}backup/integrity.sh`, [DB]); writeFileSync(`${WORK}/after.txt`, after.out);
 // security_events berisi event baru selama uji (rl, restore): bandingkan tanpa tabel yang memang berubah karena aktivitas
-// backup_log mencatat aktivitas backup/restore itu sendiri (restore-db.sh menambah baris 'restore'); diverifikasi terpisah di bawah
-const strip = (t) => t.split("\n").filter((l) => !/^public\.(security_events|rate_limits|backup_log)\|/.test(l)).join("\n");
 const diffLines = strip(before.out).split("\n").filter((l, i) => l !== strip(after.out).split("\n")[i]);
 check("integritas DB: jumlah baris & md5 isi identik untuk semua tabel (selain security_events/rate_limits/backup_log)", diffLines.length === 0, diffLines.slice(0, 5).join(" || "));
 const blBefore = (before.out.split("\n").find((l) => l.startsWith("public.backup_log|")) || "").split("|").slice(1).join("|");
@@ -83,7 +88,9 @@ check("backup_log: semua catatan sebelum backup kembali identik", blBefore !== "
 const blNew = q(`select coalesce(string_agg(kind||':'||ok, ',' order by at), '') from public.backup_log where at > '${T}'`);
 check("backup_log: setelah restore tercatat tepat satu 'restore' sukses", blNew === "restore:true", blNew);
 const delta = {}; for (const t of tables) { const b = count(before.out, t), a = count(after.out, t); if (b !== a) delta[t] = { sebelum: b, sesudah: a }; } info("selisih jumlah baris sebelum vs sesudah", delta);
-let okFiles = 0, badFiles = []; for (const f of files) { const d = await svc.storage.from(f.bucket).download(f.path); if (!d.error && sha(Buffer.from(await d.data.arrayBuffer())) === f.sha) okFiles++; else badFiles.push(f.path); }
+// unduhan verifikasi dicoba ulang (galat jaringan/API sesaat di hosted); hash yang BERBEDA tidak dicoba ulang dan langsung gagal
+const fetchSha = async (f) => { let last = ""; for (let a = 0; a < 4; a++) { const d = await svc.storage.from(f.bucket).download(f.path); if (!d.error) return { sha: sha(Buffer.from(await d.data.arrayBuffer())) }; last = d.error.message || String(d.error.statusCode || "galat"); await new Promise((r) => setTimeout(r, 1500 * (a + 1))); } return { err: last }; };
+let okFiles = 0, badFiles = []; for (const f of files) { const r = await fetchSha(f); if (r.sha === f.sha) okFiles++; else badFiles.push(`${f.path} (${r.err ? "unduh: " + r.err : "hash berbeda"})`); }
 check("semua berkas seed kembali dengan SHA-256 identik", okFiles === files.length, `${okFiles}/${files.length} ${badFiles.slice(0, 3)}`);
 // relasi DB <-> berkas: setiap folder pemilik di Storage = akun yang ada; setiap berkas terdaftar di storage.objects
 const owners = new Set((await svc.auth.admin.listUsers({ perPage: 1000 })).data.users.map((u) => u.id));
