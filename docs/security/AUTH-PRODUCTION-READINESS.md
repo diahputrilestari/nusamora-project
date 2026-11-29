@@ -61,7 +61,18 @@ Kunci anon/publishable ada di browser. Penyerang dapat memanggil `POST /auth/v1/
 ### Opsi eksperimen (belum terbukti, jangan diandalkan)
 Memaksa semua login lewat server dengan kunci secret sehingga kontrol aplikasi berlaku untuk semua login. Ini bergantung pada perilaku Supabase Auth terhadap CAPTCHA untuk permintaan berkunci secret yang **belum diverifikasi**. Hanya boleh dipertimbangkan setelah diuji di staging.
 
-## 4. Perubahan yang dibutuhkan sebelum CAPTCHA production dinyalakan (belum dikerjakan; butuh persetujuan)
+## 4. Perubahan yang dibutuhkan sebelum CAPTCHA production dinyalakan
+
+> **Status 30 Nov 2026 (commit `12eb6a5c`, `fe821173`, next-ci hijau 90/90):** butir 4.1 (alternatif browser), 4.2 (Next), 4.3 dan 4.5 **selesai di kode**.
+> Login, registrasi, lupa sandi dan atur sandi baru kini dipanggil dari browser (`@supabase/ssr` browser client):
+> batas per-IP Supabase Auth memakai IP pengguna, bukan IP server Hostinger, sehingga tidak ada DoS bersama dan secret
+> API key tidak dibutuhkan. Widget Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) mengirim `captchaToken`. CSP
+> mengizinkan `challenges.cloudflare.com` (script/connect/frame) tanpa `unsafe-inline`. Sandi minimum 10 di form.
+> Butir 4.4 (`rl_hit` per-email) **tidak berlaku lagi** karena login tidak melewati server Next; perlindungan per-akun
+> pada plan Free = CAPTCHA + batas per-IP + MFA admin (risiko diterima, lihat 1a). Situs vanilla `auth.js` tidak diberi
+> widget: situs vanilla hanya cadangan dan dimatikan setelah Next lulus smoke test production; jangan nyalakan CAPTCHA
+> production selama login vanilla masih melayani pengguna. Butir 4.6 (uji staging dengan widget sungguhan) menunggu
+> deployment staging Next di domain staging.
 
 1. **IP forwarding untuk login dari server (A2).** Supabase Auth memakai header `Sb-Forwarded-For` berisi IP pengguna **hanya bila permintaan memakai secret API key** (`sb_secret_…`); publishable key dan anon/service_role lama tidak didukung untuk ini. Butuh: secret key di env server Next saja (bukan `NEXT_PUBLIC_*`, dibatasi satu berkas oleh uji `security-guard`), dan sumber IP pengguna yang tepercaya di Hostinger (header proxy Hostinger/Cloudflare — **harus diverifikasi**; `X-Forwarded-For` mentah bisa dipalsukan klien). Alternatif: pindahkan `signInWithPassword` ke klien browser (`@supabase/ssr` browser client), sehingga IP pengguna terlihat langsung dan token CAPTCHA mengalir alami.
 2. **Widget Turnstile** di login, registrasi, lupa sandi (Next) dan di `auth.js` vanilla selama situs vanilla masih melayani login; token dikirim sebagai `options.captchaToken`.

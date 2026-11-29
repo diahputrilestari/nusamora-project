@@ -52,6 +52,9 @@ Pembagian tanggung jawab sesuai arahan: Hostinger = hosting, SSR, routing, situs
 | `NEXT_PUBLIC_SUPABASE_URL` | URL project Supabase | publik |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable/anon key | publik, dilindungi RLS |
 | `NEXT_PUBLIC_SITE_URL` | `https://<domain>` | dipakai canonical/hreflang/sitemap |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | site key Turnstile production | publik; secret-nya hanya di Supabase Dashboard |
+| `APP_ENV` | `production` | |
+| `CSP_MODE` | `enforce` (setelah uji report-only bersih) | |
 
 Variabel `NEXT_PUBLIC_*` ditanam saat **build**: ubah nilainya lalu deploy ulang. Jangan pernah mengisi `service_role` key atau Midtrans Server Key di sini; keduanya tetap hanya di `supabase secrets` (Edge Function).
 
