@@ -34,7 +34,9 @@ jobs:
       - run: npm run build
       - name: Bundle klien & config vanilla tanpa rahasia
         run: |
-          if grep -rlE "sb_secret_|SB-Mid-server-|MIDTRANS_SERVER_KEY|RATE_LIMIT_SALT|SUPABASE_SERVICE_ROLE_KEY" .next/static public/assets/config.js; then echo "::error::rahasia ditemukan di aset klien"; exit 1; fi
+          # nilai kunci, bukan nama: supabase-js memuat literal "sb_secret_" untuk menolak kunci rahasia di browser
+          if grep -rlE "sb_secret_[A-Za-z0-9_-]{16,}|(SB-)?Mid-server-[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*c2VydmljZV9yb2xl" .next/static public/assets/config.js; then echo "::error::rahasia ditemukan di aset klien"; exit 1; fi
+          if grep -rlE "process\.env\.(SUPABASE_SERVICE_ROLE_KEY|MIDTRANS_SERVER_KEY|RATE_LIMIT_SALT)" .next/static; then echo "::error::nama env rahasia terbawa ke klien"; exit 1; fi
           echo "bersih: $(find .next/static -name '*.js' | wc -l) berkas JS klien + public/assets/config.js"
       - name: Standalone output (Hostinger)
         run: |
