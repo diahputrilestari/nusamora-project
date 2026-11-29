@@ -214,7 +214,7 @@ jobs:
         working-directory: ops/stack
         run: |
           set -a; . "$RUNNER_TEMP/stack.env"; set +a
-          SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY node captcha-probe.mjs
+          CAPTCHA_EXPECT=off SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY node captcha-probe.mjs
       - name: "Uji MFA (GoTrue/PostgREST/Edge nyata)"
         id: mfa
         continue-on-error: true
@@ -283,11 +283,9 @@ jobs:
           for i in $(seq 1 60); do c=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: http://localhost' "$API_URL/functions/v1/admin-password"); [ "$c" = "204" ] && break; sleep 2; done
           echo "fase B admin-password OPTIONS -> $c"; test "$c" = "204"
           set +e; rc=0
-          node captcha-probe.mjs 2>&1 | tee "$RUNNER_TEMP/capprobeB.log"; [ ${PIPESTATUS[0]} -eq 0 ] || rc=1
+          CAPTCHA_EXPECT=on node captcha-probe.mjs 2>&1 | tee "$RUNNER_TEMP/capprobeB.log"; [ ${PIPESTATUS[0]} -eq 0 ] || rc=1
           node mfa.mjs 2>&1 | tee "$RUNNER_TEMP/mfaB.log"; [ ${PIPESTATUS[0]} -eq 0 ] || rc=1
           node dr.mjs 2>&1 | tee "$RUNNER_TEMP/drB.log"; [ ${PIPESTATUS[0]} -eq 0 ] || rc=1
-          # kontrol negatif: tanpa token, login di fase B HARUS ditolak captcha (membuktikan CAPTCHA benar-benar menyala)
-          CAPTCHA_TOKEN= node -e 'import("./lib.mjs").then(async ({ mk }) => { const r = await mk().auth.signInWithPassword({ email: "x@uji.nusamora.test", password: "x" }); const ok = !!r.error && /captcha/i.test(r.error.message); console.log((ok ? "PASS" : "FAIL") + " kontrol: tanpa token ditolak captcha -> " + r.error?.message); process.exit(ok ? 0 : 1); })' || rc=1
           exit $rc
       - name: Kumpulkan hasil
         if: always()

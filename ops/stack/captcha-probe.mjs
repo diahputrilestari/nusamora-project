@@ -6,6 +6,8 @@ const isCap = (e) => !!e && /captcha/i.test(e.message || "");
 const noTok = await mk().auth.signInWithPassword({ email, password });
 const wajib = isCap(noTok.error);
 info("CAPTCHA Auth", { wajib, tokenDisiapkan: !!CAPTCHA_TOKEN });
+// Opsional (CI): CAPTCHA_EXPECT=on|off memastikan keadaan CAPTCHA memang seperti yang dikonfigurasi (kontrol negatif).
+if (process.env.CAPTCHA_EXPECT) check(`keadaan CAPTCHA sesuai harapan (${process.env.CAPTCHA_EXPECT})`, wajib === (process.env.CAPTCHA_EXPECT === "on"), noTok.error?.message);
 if (wajib) {
   check("CAPTCHA_TOKEN tersedia untuk lingkungan yang mewajibkan CAPTCHA", !!CAPTCHA_TOKEN, "CAPTCHA_TOKEN kosong");
   const withTok = await mk().auth.signInWithPassword({ email, password, options: { captchaToken: CAPTCHA_TOKEN } });
