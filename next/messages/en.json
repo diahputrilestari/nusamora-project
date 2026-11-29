@@ -121,7 +121,8 @@
       "essential": "Essential 2D",
       "signature": "Signature 3D",
       "luxe": "Luxe Live"
-    }
+    },
+    "use": "Use this template"
   },
   "articles": {
     "title": "Articles",
@@ -163,9 +164,86 @@
     "colDesc": "Description",
     "colAmount": "Amount",
     "colCreated": "Created",
-    "open": "Open"
+    "open": "Open",
+    "created": "Draft invitation {url} was created.",
+    "newInvitation": "Create a new invitation"
   },
   "auth2": {
     "noAccount": "No account yet? Sign up"
+  },
+  "create": {
+    "step": "Step 3 of 4",
+    "title": "Set the category & invitation link",
+    "lead": "Choose the event type and an address your guests will remember.",
+    "category": "Event category",
+    "theme": "Theme",
+    "themeHint": "The theme sets the illustrations and decorations of your invitation.",
+    "categories": {
+      "wedding": "Wedding",
+      "engagement": "Engagement",
+      "birthday": "Birthday",
+      "graduation": "Graduation",
+      "aqiqah": "Aqiqah",
+      "seminar": "Seminar",
+      "corporate": "Corporate event",
+      "other": "Other"
+    },
+    "packages": {
+      "essential": "Essential package",
+      "signature": "Signature package",
+      "luxe": "Luxe package"
+    },
+    "slug": {
+      "label": "Invitation link",
+      "placeholder": "your-event-name",
+      "checking": "Checking availability…",
+      "available": "{url} is available",
+      "suggestions": "Link suggestions",
+      "rulesLabel": "Link rules",
+      "rules": {
+        "len": "3 to 40 characters",
+        "chars": "Lowercase letters, numbers and hyphens (-) only",
+        "edge": "No leading/trailing hyphen and no double hyphens"
+      },
+      "bad": {
+        "len": "Use 3 to 40 characters.",
+        "chars": "Use only lowercase letters, numbers and hyphens (-).",
+        "edge": "Hyphens cannot be at the start, the end, or repeated.",
+        "reserved": "This link is reserved by the system. Please choose another."
+      },
+      "server": {
+        "format": "The link format is not valid.",
+        "digunakan": "This link is already taken. Try adding a full name or the year.",
+        "dicadangkan": "This link is reserved by the system. Please choose another.",
+        "auth": "Your session has ended. Please sign in again.",
+        "unavailable": "Could not check availability. Please try again shortly."
+      }
+    },
+    "errors": {
+      "slug_digunakan": "Someone just took this link. Please choose another.",
+      "slug_dicadangkan": "This link is reserved by the system. Please choose another.",
+      "slug_tidak_valid": "The link format is not valid.",
+      "kategori_tidak_valid": "Invalid event category.",
+      "kategori_tidak_cocok": "This category is not available for the template.",
+      "template_tidak_valid": "This template is no longer available. Please choose another.",
+      "batas_draft": "You already have 20 drafts. Delete or finish an older draft first.",
+      "akun_ditangguhkan": "Your account is suspended. Please contact NusaMora support.",
+      "input": "Please check your input.",
+      "auth": "Your session has ended. Please sign in again.",
+      "unavailable": "The service is busy. Please try again in a moment."
+    },
+    "back": "Back",
+    "submit": "Create draft invitation",
+    "creating": "Creating draft…",
+    "changeTemplate": "Change template",
+    "chooseTemplate": "Choose a template",
+    "missing": {
+      "title": "No template selected",
+      "body": "Choose a template before setting the invitation link."
+    },
+    "mismatch": {
+      "title": "Template does not match the package",
+      "body": "This template belongs to another package. Choose a template for your package."
+    }
   }
 }

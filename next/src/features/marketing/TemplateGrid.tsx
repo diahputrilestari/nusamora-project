@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { mediaUrl } from "@/lib/security/url";
-import type { Locale } from "@/lib/routing/routes";
+import { hrefFor, type Locale } from "@/lib/routing/routes";
 import type { Template } from "./data";
 
 const PKGS = ["essential", "signature", "luxe"] as const;
@@ -24,6 +24,9 @@ export async function TemplateGrid({ templates, locale }: { templates: Template[
               <p className="text-xs font-semibold uppercase tracking-wider text-deep">{pkg}</p>
               <h3 className="mt-1 font-semibold text-midnight">{tpl.name}</h3>
               {tpl.description ? <p className="mt-1 line-clamp-2 text-sm text-muted-purple">{tpl.description}</p> : null}
+              {(PKGS as readonly string[]).includes(tpl.packageType) ? (
+                <a href={`${hrefFor("/create", locale)}?${new URLSearchParams({ paket: tpl.packageType, template: tpl.slug })}`} className="mt-3 inline-flex text-sm font-semibold text-deep underline underline-offset-4">{t("use")}</a>
+              ) : null}
             </div>
           </li>
         );

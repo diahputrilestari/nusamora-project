@@ -121,7 +121,8 @@
       "essential": "Essential 2D",
       "signature": "Signature 3D",
       "luxe": "Luxe Live"
-    }
+    },
+    "use": "Pakai template ini"
   },
   "articles": {
     "title": "Artikel",
@@ -163,9 +164,86 @@
     "colDesc": "Keterangan",
     "colAmount": "Jumlah",
     "colCreated": "Dibuat",
-    "open": "Buka"
+    "open": "Buka",
+    "created": "Draft undangan {url} berhasil dibuat.",
+    "newInvitation": "Buat undangan baru"
   },
   "auth2": {
     "noAccount": "Belum punya akun? Daftar"
+  },
+  "create": {
+    "step": "Langkah 3 dari 4",
+    "title": "Atur kategori & link undangan",
+    "lead": "Tentukan jenis acara dan alamat undangan yang mudah diingat tamu Anda.",
+    "category": "Kategori acara",
+    "theme": "Tema",
+    "themeHint": "Tema menentukan set ilustrasi dan dekorasi undangan.",
+    "categories": {
+      "wedding": "Pernikahan",
+      "engagement": "Pertunangan",
+      "birthday": "Ulang tahun",
+      "graduation": "Wisuda",
+      "aqiqah": "Aqiqah",
+      "seminar": "Seminar",
+      "corporate": "Acara perusahaan",
+      "other": "Lainnya"
+    },
+    "packages": {
+      "essential": "Paket Essential",
+      "signature": "Paket Signature",
+      "luxe": "Paket Luxe"
+    },
+    "slug": {
+      "label": "Link undangan",
+      "placeholder": "nama-acara-anda",
+      "checking": "Memeriksa ketersediaan…",
+      "available": "{url} tersedia",
+      "suggestions": "Saran link",
+      "rulesLabel": "Aturan link",
+      "rules": {
+        "len": "3 sampai 40 karakter",
+        "chars": "Hanya huruf kecil, angka, dan tanda hubung (-)",
+        "edge": "Tidak diawali/diakhiri tanda hubung dan tanpa tanda hubung ganda"
+      },
+      "bad": {
+        "len": "Gunakan 3 sampai 40 karakter.",
+        "chars": "Gunakan hanya huruf kecil, angka, dan tanda hubung (-).",
+        "edge": "Tanda hubung tidak boleh di awal, di akhir, atau berurutan.",
+        "reserved": "Link ini dicadangkan oleh sistem. Pilih yang lain."
+      },
+      "server": {
+        "format": "Format link belum benar.",
+        "digunakan": "Link ini sudah digunakan. Coba tambahkan nama lengkap atau tahun.",
+        "dicadangkan": "Link ini dicadangkan oleh sistem. Pilih yang lain.",
+        "auth": "Sesi Anda berakhir. Silakan masuk lagi.",
+        "unavailable": "Tidak bisa memeriksa ketersediaan. Coba lagi sebentar."
+      }
+    },
+    "errors": {
+      "slug_digunakan": "Link ini baru saja dipakai orang lain. Pilih link lain.",
+      "slug_dicadangkan": "Link ini dicadangkan oleh sistem. Pilih yang lain.",
+      "slug_tidak_valid": "Format link belum benar.",
+      "kategori_tidak_valid": "Kategori acara tidak valid.",
+      "kategori_tidak_cocok": "Kategori tidak tersedia untuk template ini.",
+      "template_tidak_valid": "Template tidak tersedia lagi. Pilih template lain.",
+      "batas_draft": "Anda sudah memiliki 20 draft. Hapus atau selesaikan draft lama terlebih dahulu.",
+      "akun_ditangguhkan": "Akun Anda ditangguhkan. Hubungi dukungan NusaMora.",
+      "input": "Periksa kembali isian Anda.",
+      "auth": "Sesi Anda berakhir. Silakan masuk lagi.",
+      "unavailable": "Layanan sedang sibuk. Coba lagi beberapa saat lagi."
+    },
+    "back": "Kembali",
+    "submit": "Buat draft undangan",
+    "creating": "Membuat draft…",
+    "changeTemplate": "Ganti template",
+    "chooseTemplate": "Pilih template",
+    "missing": {
+      "title": "Template belum dipilih",
+      "body": "Pilih template terlebih dahulu sebelum mengatur link undangan."
+    },
+    "mismatch": {
+      "title": "Template tidak cocok dengan paket",
+      "body": "Template ini milik paket lain. Pilih template yang sesuai dengan paket Anda."
+    }
   }
 }

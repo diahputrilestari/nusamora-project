@@ -7,8 +7,8 @@
  * - Kode locale (`id`, `en`) 2 karakter, sedangkan slug undangan minimal 3 karakter (constraint DB), jadi keduanya
  *   tidak pernah bertabrakan. Nama rute tercadang tidak boleh dipakai sebagai slug (lihat RESERVED_SEGMENTS).
  *
- * Nama URL Indonesia untuk login/dashboard mempertahankan URL produksi (`/masuk`, `/akun`); mengubahnya ke
- * `/login`, `/dashboard` adalah keputusan pemilik (cukup ubah PATHNAMES di bawah).
+ * Rute final (keputusan pemilik 29 Nov 2026): `/login`, `/register`, `/dashboard`, `/admin` sama di kedua bahasa;
+ * nama lama situs vanilla (`/masuk`, `/akun`, dst.) tetap tercadang agar tidak pernah menjadi slug undangan.
  */
 export const LOCALES = ["id", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -21,6 +21,7 @@ export const PATHNAMES = {
   "/register": "/register",
   "/dashboard": "/dashboard",
   "/admin": "/admin",
+  "/create": { id: "/buat", en: "/create" },
   "/pricing": { id: "/paket", en: "/pricing" },
   "/templates": { id: "/template", en: "/templates" },
   "/articles": { id: "/artikel", en: "/article" },
@@ -39,7 +40,7 @@ export const isValidSlug = (s: string): boolean => s.length >= 3 && s.length <= 
 export const RESERVED_SEGMENTS: readonly string[] = [
   // rute aplikasi Next.js (semua bentuk publik + nama internal)
   "login", "register", "dashboard", "admin", "paket", "pricing", "template", "templates", "artikel", "article", "articles",
-  "api", "auth", "logout", "reset-password", "forgot-password", "account", "settings", "checkout", "invoice", "editor", "preview",
+  "api", "auth", "logout", "reset-password", "forgot-password", "account", "settings", "checkout", "invoice", "editor", "preview", "create",
   // nama lama yang tetap dicadangkan (pernah dipakai situs vanilla / tautan SEO lama)
   "masuk", "daftar", "akun", "lupa-password", "atur-password", "buat", "pembayaran", "admin-keamanan", "cari-teman", "konten",
   "bantuan", "tutorial", "info", "portofolio", "syarat-ketentuan", "kebijakan-privasi", "live", "undangan",
