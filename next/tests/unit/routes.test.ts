@@ -6,17 +6,20 @@ import { PATHNAMES, RESERVED_SEGMENTS, hrefFor, isReservedSegment, resolvePath, 
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 
-test("halaman Indonesia tanpa awalan", () => {
+test("halaman Indonesia tanpa awalan (rute final)", () => {
   assert.deepEqual(resolvePath("/"), { kind: "page", locale: "id", route: "/" });
-  assert.deepEqual(resolvePath("/masuk"), { kind: "page", locale: "id", route: "/login" });
-  assert.deepEqual(resolvePath("/akun"), { kind: "page", locale: "id", route: "/dashboard" });
-  assert.deepEqual(resolvePath("/admin"), { kind: "page", locale: "id", route: "/admin" });
+  for (const [p, r] of [["/login", "/login"], ["/register", "/register"], ["/dashboard", "/dashboard"], ["/admin", "/admin"], ["/paket", "/pricing"], ["/template", "/templates"], ["/artikel", "/articles"]] as const) {
+    assert.deepEqual(resolvePath(p), { kind: "page", locale: "id", route: r }, p);
+  }
+  assert.deepEqual(resolvePath("/artikel/cara-membuat-undangan"), { kind: "page", locale: "id", route: "/articles/[slug]" });
 });
 
 test("halaman Inggris berawalan /en", () => {
   assert.deepEqual(resolvePath("/en"), { kind: "page", locale: "en", route: "/" });
-  assert.deepEqual(resolvePath("/en/login"), { kind: "page", locale: "en", route: "/login" });
-  assert.deepEqual(resolvePath("/en/dashboard"), { kind: "page", locale: "en", route: "/dashboard" });
+  for (const [p, r] of [["/en/login", "/login"], ["/en/register", "/register"], ["/en/dashboard", "/dashboard"], ["/en/pricing", "/pricing"], ["/en/templates", "/templates"], ["/en/article", "/articles"]] as const) {
+    assert.deepEqual(resolvePath(p), { kind: "page", locale: "en", route: r }, p);
+  }
+  assert.deepEqual(resolvePath("/en/article/how-to"), { kind: "page", locale: "en", route: "/articles/[slug]" });
 });
 
 test("URL undangan lama /<slug> tetap undangan (id), /en/<slug> undangan (en)", () => {
@@ -33,15 +36,16 @@ test("locale tidak valid tidak dianggap locale; slug 2 huruf tidak mungkin (min 
 });
 
 test("nama rute tercadang tidak pernah menjadi slug undangan", () => {
-  for (const seg of ["paket", "artikel", "assets", "api", "cari-teman", "admin-keamanan"]) {
+  for (const seg of ["masuk", "akun", "konten", "assets", "api", "cari-teman", "admin-keamanan", "account", "checkout"]) {
     assert.deepEqual(resolvePath(`/${seg}`), { kind: "not-found", locale: "id", reason: "reserved" }, seg);
   }
   assert.ok(isReservedSegment("PAKET"));
 });
 
-test("nama internal tidak menjadi halaman ganda di bahasa lain", () => {
-  assert.deepEqual(resolvePath("/login"), { kind: "not-found", locale: "id", reason: "internal-name" });
-  assert.deepEqual(resolvePath("/en/masuk"), { kind: "not-found", locale: "en", reason: "reserved" });
+test("nama bahasa lain tidak menjadi halaman ganda", () => {
+  assert.deepEqual(resolvePath("/en/paket"), { kind: "not-found", locale: "en", reason: "reserved" });
+  assert.deepEqual(resolvePath("/en/artikel"), { kind: "not-found", locale: "en", reason: "reserved" });
+  assert.equal(resolvePath("/article").kind, "not-found");
 });
 
 test("slug berformat buruk dan karakter aneh ditolak", () => {
@@ -52,15 +56,17 @@ test("slug berformat buruk dan karakter aneh ditolak", () => {
 test("hrefFor menghasilkan URL publik", () => {
   assert.equal(hrefFor("/", "id"), "/");
   assert.equal(hrefFor("/", "en"), "/en");
-  assert.equal(hrefFor("/login", "id"), "/masuk");
+  assert.equal(hrefFor("/login", "id"), "/login");
+  assert.equal(hrefFor("/articles", "en"), "/en/article");
+  assert.equal(hrefFor("/pricing", "id"), "/paket");
   assert.equal(hrefFor("/dashboard", "en"), "/en/dashboard");
 });
 
 test("setiap pathname publik tercadang (tidak bisa dipakai slug)", () => {
   for (const [route, p] of Object.entries(PATHNAMES)) {
-    const forms = typeof p === "string" ? [p] : Object.values(p);
+    const forms = (typeof p === "string" ? [p] : Object.values(p)).filter((f) => !f.includes("["));
     for (const f of forms) { const seg = f.split("/")[1]; if (seg) assert.ok(isReservedSegment(seg), `${route} -> ${f}`); }
-    const internal = route.split("/")[1]; if (internal) assert.ok(isReservedSegment(internal), `nama internal ${route}`);
+    const internal = route.split("/")[1]; if (internal && !internal.startsWith("[")) assert.ok(isReservedSegment(internal), `nama internal ${route}`);
   }
 });
 
@@ -79,15 +85,13 @@ test("setiap folder rute statis di src/app/[locale] terdaftar di PATHNAMES", () 
   for (const r of found) assert.ok(r in PATHNAMES, `folder ${r} belum ada di PATHNAMES (lib/routing/routes.ts)`);
 });
 
-// Database (slug_available) adalah penjaga akhir slug. Celah yang SUDAH diketahui didaftar eksplisit;
-// celah baru membuat tes gagal, dan celah yang sudah ditutup di DB harus dihapus dari daftar ini.
-const KNOWN_DB_GAPS = ["auth", "paket", "preview", "pembayaran", "admin-keamanan", "cari-teman", "konten", "artikel", "info",
-  "portofolio", "syarat-ketentuan", "prerender", "assets-signature", "next"];
-test("segmen tercadang juga ditolak slug_available di database (kecuali celah yang terdokumentasi)", () => {
-  const sql = readFileSync(join(ROOT, "../backend/invitation-schema.sql"), "utf8");
+// Database (slug_available, versi terbaru di backend/reserved-slugs.sql) adalah penjaga akhir slug:
+// setiap segmen tercadang (>= 3 karakter) juga harus ditolak di sana.
+test("segmen tercadang juga ditolak slug_available di database", () => {
+  const sql = readFileSync(join(ROOT, "../backend/reserved-slugs.sql"), "utf8");
   const m = /if s = any \(array\[([^\]]+)\]\)/.exec(sql);
-  assert.ok(m, "daftar slug tercadang tidak ditemukan di invitation-schema.sql");
+  assert.ok(m, "daftar slug tercadang tidak ditemukan di reserved-slugs.sql");
   const db = new Set([...m![1]!.matchAll(/'([^']+)'/g)].map((x) => x[1]!));
-  const gaps = RESERVED_SEGMENTS.filter((s) => s.length >= 3 && !db.has(s)).sort();
-  assert.deepEqual(gaps, [...KNOWN_DB_GAPS].sort());
+  const gaps = RESERVED_SEGMENTS.filter((s) => s.length >= 3 && !db.has(s));
+  assert.deepEqual(gaps, []);
 });

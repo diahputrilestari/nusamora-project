@@ -67,7 +67,7 @@ test("health check", async ({ request }) => {
 
 test("tanpa overflow horizontal di 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const p of ["/", "/en", "/masuk"]) { await page.goto(p); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p).toBe(true); }
+  for (const p of ["/", "/en", "/login"]) { await page.goto(p); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p).toBe(true); }
 });
 
 test("header keamanan: CSP bernonce, frame-ancestors, nosniff", async ({ request }) => {
@@ -98,7 +98,7 @@ test("nonce CSP diteruskan ke semua <script> dan berbeda per permintaan", async 
   expect(/'nonce-([^']+)'/.exec(r2.headers()["content-security-policy-report-only"] ?? r2.headers()["content-security-policy"] ?? "")?.[1]).not.toBe(nonce);
 });
 
-for (const path of ["/", "/en", "/masuk", "/halaman-tidak-ada", "/a/b/c"]) {
+for (const path of ["/", "/en", "/login", "/halaman-tidak-ada", "/a/b/c"]) {
   test(`tanpa pelanggaran CSP di browser: ${path}`, async ({ page }) => {
     const viol: string[] = [];
     await page.exposeFunction("__viol", (v: string) => viol.push(v));

@@ -13,8 +13,8 @@ const log = createLogger("auth");
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
-  const next = safeNextPath(url.searchParams.get("next"), "/akun");
-  const fail = new URL("/masuk?error=callback", url.origin);
+  const next = safeNextPath(url.searchParams.get("next"), "/dashboard");
+  const fail = new URL("/login?error=callback", url.origin);
   if (!code || code.length > 512) return NextResponse.redirect(fail, { headers: { "Cache-Control": "no-store" } });
   try {
     const sb = await createClient();

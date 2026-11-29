@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "NusaMora - Undangan Digital Interaktif",
-    "description": "Buat undangan digital 2D, 3D sinematik, dan Live Guest yang berkesan untuk setiap momen."
+    "title": "NusaMora – Undangan Digital 3D Interaktif & Virtual Events",
+    "description": "Buat undangan digital interaktif dengan desain 3D, animasi sinematik, RSVP, dan pengalaman virtual yang berkesan bersama NusaMora."
   },
   "language": {
     "label": "Bahasa",
@@ -14,7 +14,8 @@
     "templates": "Template",
     "pricing": "Harga",
     "login": "Masuk",
-    "register": "Daftar"
+    "register": "Daftar",
+    "articles": "Artikel"
   },
   "hero": {
     "title": "Setiap Momen Menjadi Kenangan",
@@ -84,5 +85,87 @@
     "mfaText": "Selesaikan verifikasi dua langkah (MFA) di halaman keamanan admin, lalu muat ulang halaman ini.",
     "emptyTitle": "Panel admin sedang dipindahkan",
     "emptyText": "Modul admin dipindahkan bertahap pada Fase 5."
+  },
+  "home": {
+    "eventsTitle": "Cocok untuk Berbagai Acara",
+    "events": "Pernikahan, ulang tahun, aqiqah, wisuda, acara kantor, dan perayaan lainnya.",
+    "stepsTitle": "Tiga Langkah Menuju Hari-H",
+    "step1": "Pilih paket dan template",
+    "step2": "Isi data acara dan unggah foto",
+    "step3": "Bagikan tautan ke tamu dan pantau RSVP",
+    "templatesTitle": "Template Undangan Digital yang Tidak Biasa",
+    "allTemplates": "Lihat semua template",
+    "pricingTitle": "Harga Jelas, Tanpa Biaya Tersembunyi",
+    "faqTitle": "Pertanyaan yang Sering Diajukan",
+    "finalTitle": "Hari istimewa Anda layak dikenang.",
+    "finalCta": "Buat undangan sekarang"
+  },
+  "pricing": {
+    "title": "Paket & Harga",
+    "subtitle": "Pilih paket sesuai kebutuhan acara Anda. Harga sudah termasuk semua fitur di paketnya.",
+    "perEvent": "sekali bayar",
+    "days": "Aktif {count} hari",
+    "gallery": "Galeri hingga {count} foto",
+    "has3d": "Undangan 3D sinematik",
+    "live": "Live Guest (ruang virtual)",
+    "choose": "Pilih {name}",
+    "empty": "Daftar paket sedang tidak tersedia. Coba muat ulang beberapa saat lagi.",
+    "original": "Harga normal"
+  },
+  "templates": {
+    "title": "Template Undangan",
+    "subtitle": "Jelajahi template berdasarkan paket.",
+    "all": "Semua",
+    "empty": "Belum ada template untuk filter ini.",
+    "package": {
+      "essential": "Essential 2D",
+      "signature": "Signature 3D",
+      "luxe": "Luxe Live"
+    }
+  },
+  "articles": {
+    "title": "Artikel",
+    "subtitle": "Inspirasi dan panduan menyiapkan acara Anda.",
+    "empty": "Belum ada artikel.",
+    "readMin": "{count} menit baca",
+    "back": "Semua artikel",
+    "home": "Beranda"
+  },
+  "register": {
+    "title": "Daftar",
+    "subtitle": "Buat akun untuk mulai membuat undangan.",
+    "name": "Nama lengkap",
+    "email": "Email",
+    "password": "Kata sandi",
+    "passwordHint": "Minimal 8 karakter.",
+    "whatsapp": "Nomor WhatsApp (opsional)",
+    "terms": "Saya menyetujui Syarat & Ketentuan dan Kebijakan Privasi.",
+    "submit": "Daftar",
+    "haveAccount": "Sudah punya akun? Masuk",
+    "sent": "Periksa email Anda untuk mengonfirmasi pendaftaran. Bila email sudah terdaftar, silakan masuk atau gunakan lupa kata sandi.",
+    "errors": {
+      "input": "Periksa kembali nama, email, dan kata sandi (minimal 8 karakter).",
+      "terms": "Anda perlu menyetujui syarat dan kebijakan privasi.",
+      "rate_limited": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
+      "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti."
+    }
+  },
+  "dashboardData": {
+    "invitations": "Undangan saya",
+    "noInvitations": "Belum ada undangan.",
+    "transactions": "Riwayat transaksi",
+    "noTransactions": "Belum ada transaksi.",
+    "colTitle": "Judul",
+    "colStatus": "Status",
+    "colDate": "Tanggal acara",
+    "colGuests": "Tamu",
+    "colNumber": "Nomor",
+    "colDesc": "Keterangan",
+    "colAmount": "Jumlah",
+    "colCreated": "Dibuat",
+    "open": "Buka"
+  },
+  "auth2": {
+    "noAccount": "Belum punya akun? Daftar"
   }
 }

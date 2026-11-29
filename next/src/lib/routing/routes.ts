@@ -14,12 +14,17 @@ export const LOCALES = ["id", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "id";
 
-/** Rute internal (nama folder di src/app/[locale]) -> pathname publik per bahasa. */
+/** Rute internal (nama folder di src/app/[locale]) -> pathname publik per bahasa (keputusan pemilik 29 Nov 2026). */
 export const PATHNAMES = {
   "/": "/",
-  "/login": { id: "/masuk", en: "/login" },
-  "/dashboard": { id: "/akun", en: "/dashboard" },
+  "/login": "/login",
+  "/register": "/register",
+  "/dashboard": "/dashboard",
   "/admin": "/admin",
+  "/pricing": { id: "/paket", en: "/pricing" },
+  "/templates": { id: "/template", en: "/templates" },
+  "/articles": { id: "/artikel", en: "/article" },
+  "/articles/[slug]": { id: "/artikel/[slug]", en: "/article/[slug]" },
 } as const;
 export type InternalRoute = keyof typeof PATHNAMES;
 
@@ -32,12 +37,12 @@ export const isValidSlug = (s: string): boolean => s.length >= 3 && s.length <= 
  * dilayani frontend lama selama migrasi, folder aset/sistem. Undangan dengan slug ini tidak akan pernah terjangkau.
  */
 export const RESERVED_SEGMENTS: readonly string[] = [
-  // rute Next.js (semua bentuk publik + nama internal)
-  "masuk", "login", "akun", "dashboard", "admin", "api", "auth",
-  // rute situs lama (vanilla) yang dipertahankan sampai dimigrasi
-  "daftar", "lupa-password", "atur-password", "paket", "template", "templates", "buat", "editor", "preview", "pembayaran",
-  "admin-keamanan", "cari-teman", "konten", "artikel", "bantuan", "tutorial", "info", "portofolio",
-  "syarat-ketentuan", "kebijakan-privasi", "live", "undangan",
+  // rute aplikasi Next.js (semua bentuk publik + nama internal)
+  "login", "register", "dashboard", "admin", "paket", "pricing", "template", "templates", "artikel", "article", "articles",
+  "api", "auth", "logout", "reset-password", "forgot-password", "account", "settings", "checkout", "invoice", "editor", "preview",
+  // nama lama yang tetap dicadangkan (pernah dipakai situs vanilla / tautan SEO lama)
+  "masuk", "daftar", "akun", "lupa-password", "atur-password", "buat", "pembayaran", "admin-keamanan", "cari-teman", "konten",
+  "bantuan", "tutorial", "info", "portofolio", "syarat-ketentuan", "kebijakan-privasi", "live", "undangan",
   // aset & sistem
   "assets", "assets-signature", "prerender", "next", "static", "robots", "sitemap", "favicon",
 ];
@@ -74,11 +79,14 @@ export function resolvePath(pathname: string): Resolved {
   }
   const path = "/" + parts.join("/");
   for (const route of Object.keys(PATHNAMES) as InternalRoute[]) {
+    if (route.includes("[")) continue;
     if (publicPath(route, locale) === path) return { kind: "page", locale, route };
   }
+  // halaman detail artikel: /artikel/<slug> (id) atau /article/<slug> (en)
+  if (parts.length === 2 && parts[0] === publicPath("/articles", locale).slice(1) && isValidSlug(parts[1]!)) return { kind: "page", locale, route: "/articles/[slug]" };
   // nama internal yang punya nama publik berbeda (mis. /login dalam bahasa id) bukan halaman di bahasa itu
   for (const route of Object.keys(PATHNAMES) as InternalRoute[]) {
-    if (route === path && publicPath(route, locale) !== path) return { kind: "not-found", locale, reason: "internal-name" };
+    if (!route.includes("[") && route === path && publicPath(route, locale) !== path) return { kind: "not-found", locale, reason: "internal-name" };
   }
   if (parts.length === 1) {
     const seg = parts[0]!;
@@ -90,7 +98,7 @@ export function resolvePath(pathname: string): Resolved {
 }
 
 /** Pathname publik untuk rute internal pada bahasa tertentu (dengan awalan untuk bahasa non-default). */
-export function hrefFor(route: InternalRoute, locale: Locale): string {
+export function hrefFor(route: Exclude<InternalRoute, `${string}[${string}`>, locale: Locale): string {
   const p = publicPath(route, locale);
   if (locale === DEFAULT_LOCALE) return p;
   return p === "/" ? `/${locale}` : `/${locale}${p}`;

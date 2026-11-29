@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "NusaMora - Interactive Digital Invitations",
-    "description": "Create memorable 2D, 3D cinematic and Live Guest digital invitations for every celebration."
+    "title": "NusaMora – Interactive 3D Digital Invitations & Virtual Events",
+    "description": "Create interactive digital invitations with 3D design, cinematic animation, RSVP, and memorable virtual experiences with NusaMora."
   },
   "language": {
     "label": "Language",
@@ -14,7 +14,8 @@
     "templates": "Templates",
     "pricing": "Pricing",
     "login": "Login",
-    "register": "Sign Up"
+    "register": "Sign Up",
+    "articles": "Articles"
   },
   "hero": {
     "title": "Every Moment, Made Memorable.",
@@ -84,5 +85,87 @@
     "mfaText": "Complete two-step verification (MFA) on the admin security page, then reload this page.",
     "emptyTitle": "The admin panel is being moved",
     "emptyText": "Admin modules are migrated in Phase 5."
+  },
+  "home": {
+    "eventsTitle": "Made for Every Occasion",
+    "events": "Weddings, birthdays, aqiqah, graduations, corporate events, and other celebrations.",
+    "stepsTitle": "Three Steps to the Big Day",
+    "step1": "Choose a package and template",
+    "step2": "Fill in event details and upload photos",
+    "step3": "Share the link with guests and track RSVPs",
+    "templatesTitle": "Digital Invitation Templates Unlike Any Other",
+    "allTemplates": "See all templates",
+    "pricingTitle": "Clear Pricing, No Hidden Fees",
+    "faqTitle": "Frequently Asked Questions",
+    "finalTitle": "Your special day deserves to be remembered.",
+    "finalCta": "Create an invitation"
+  },
+  "pricing": {
+    "title": "Packages & Pricing",
+    "subtitle": "Choose the package that fits your event. Prices include every feature in the package.",
+    "perEvent": "one-time payment",
+    "days": "Active for {count} days",
+    "gallery": "Gallery up to {count} photos",
+    "has3d": "Cinematic 3D invitation",
+    "live": "Live Guest (virtual venue)",
+    "choose": "Choose {name}",
+    "empty": "Packages are unavailable right now. Please reload in a moment.",
+    "original": "Regular price"
+  },
+  "templates": {
+    "title": "Invitation Templates",
+    "subtitle": "Browse templates by package.",
+    "all": "All",
+    "empty": "No templates for this filter yet.",
+    "package": {
+      "essential": "Essential 2D",
+      "signature": "Signature 3D",
+      "luxe": "Luxe Live"
+    }
+  },
+  "articles": {
+    "title": "Articles",
+    "subtitle": "Inspiration and guides for planning your event.",
+    "empty": "No articles yet.",
+    "readMin": "{count} min read",
+    "back": "All articles",
+    "home": "Home"
+  },
+  "register": {
+    "title": "Sign up",
+    "subtitle": "Create an account to start making invitations.",
+    "name": "Full name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters.",
+    "whatsapp": "WhatsApp number (optional)",
+    "terms": "I agree to the Terms & Conditions and Privacy Policy.",
+    "submit": "Sign up",
+    "haveAccount": "Already have an account? Sign in",
+    "sent": "Check your email to confirm your sign-up. If the email is already registered, please sign in or reset your password.",
+    "errors": {
+      "input": "Please check your name, email, and password (at least 8 characters).",
+      "terms": "You need to accept the terms and privacy policy.",
+      "rate_limited": "Too many attempts. Please try again in a few minutes.",
+      "unavailable": "The service is unavailable. Please try again later."
+    }
+  },
+  "dashboardData": {
+    "invitations": "My invitations",
+    "noInvitations": "No invitations yet.",
+    "transactions": "Transaction history",
+    "noTransactions": "No transactions yet.",
+    "colTitle": "Title",
+    "colStatus": "Status",
+    "colDate": "Event date",
+    "colGuests": "Guests",
+    "colNumber": "Number",
+    "colDesc": "Description",
+    "colAmount": "Amount",
+    "colCreated": "Created",
+    "open": "Open"
+  },
+  "auth2": {
+    "noAccount": "No account yet? Sign up"
   }
 }

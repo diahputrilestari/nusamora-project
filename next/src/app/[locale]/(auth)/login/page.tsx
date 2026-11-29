@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Card } from "@/components/ui/Card";
 import { LoginForm } from "@/features/auth/LoginForm";
-import { redirect } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/auth/redirect";
-import { toLocale } from "@/lib/routing/routes";
+import { hrefFor, toLocale } from "@/lib/routing/routes";
 
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string | string[] }> };
 
@@ -19,7 +19,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
   const locale = toLocale((await params).locale);
   setRequestLocale(locale);
   const sp = await searchParams;
-  const next = safeNextPath(Array.isArray(sp.next) ? sp.next[0] : sp.next, locale === "en" ? "/en/dashboard" : "/akun");
+  const next = safeNextPath(Array.isArray(sp.next) ? sp.next[0] : sp.next, hrefFor("/dashboard", locale));
   if (await getCurrentUser()) redirect({ href: "/dashboard", locale });
   const t = await getTranslations("auth");
   return (
@@ -27,6 +27,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
       <h1 className="text-center text-3xl font-bold text-royal">{t("title")}</h1>
       <p className="mt-2 text-center text-muted-purple">{t("subtitle")}</p>
       <Card className="mt-8"><LoginForm next={next} /></Card>
+      <p className="mt-6 text-center text-sm"><Link href="/register" className="font-semibold text-deep underline underline-offset-4">{(await getTranslations("auth2"))("noAccount")}</Link></p>
     </section>
   );
 }

@@ -7,8 +7,9 @@ test.beforeEach(async ({ page }) => { await page.request.post(`${MOCK}/__reset`)
 
 test.describe("resolusi rute", () => {
   test("rute tercadang tidak pernah dianggap slug undangan (tidak ada RPC), walau undangan bernama sama ada", async ({ page }) => {
-    for (const p of ["/paket", "/artikel", "/cari-teman", "/en/paket"]) expect((await page.goto(p))?.status(), p).toBe(404);
-    expect((await page.goto("/masuk"))?.status()).toBe(200);
+    for (const p of ["/masuk", "/akun", "/konten", "/cari-teman", "/en/paket", "/en/artikel"]) expect((await page.goto(p))?.status(), p).toBe(404);
+    expect((await page.goto("/paket"))?.status()).toBe(200);
+    expect((await page.goto("/login"))?.status()).toBe(200);
     await expect(page.getByTestId("login-form")).toBeVisible();
     const slugs = (await calls(page)).filter((c) => c.fn === "get_public_invitation").map((c) => c.args.p_slug);
     expect(slugs).toEqual([]);
@@ -28,17 +29,16 @@ test.describe("resolusi rute", () => {
     expect(ext).toEqual([]);
   });
 
-  test("nama internal /login di bahasa Indonesia tidak menjadi halaman kedua", async ({ page }) => {
-    const r = await page.goto("/login");
-    if (r?.status() === 200) await expect(page).toHaveURL(/\/masuk(\?|$)/);
-    else expect(r?.status()).toBe(404);
+  test("nama internal bahasa lain tidak menjadi halaman kedua (/pricing di id, /paket di en)", async ({ page }) => {
+    const r = await page.goto("/pricing");
+    if (r?.status() === 200) await expect(page).toHaveURL(/\/paket(\?|$)/); else expect(r?.status()).toBe(404);
   });
 });
 
 test.describe("perlindungan rute (server-side)", () => {
   test("dashboard tanpa sesi -> halaman masuk dengan next yang benar (id dan en)", async ({ page }) => {
-    await page.goto("/akun");
-    await expect(page).toHaveURL(/\/masuk\?next=%2Fakun$/);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/login\?next=%2Fdashboard$/);
     await page.goto("/en/dashboard");
     await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fdashboard$/);
   });
@@ -46,21 +46,21 @@ test.describe("perlindungan rute (server-side)", () => {
   test("admin tanpa sesi -> halaman masuk; HTML admin tidak pernah terkirim", async ({ request, page }) => {
     const r = await request.get("/admin", { maxRedirects: 0 });
     expect([303, 307, 308]).toContain(r.status());
-    expect(r.headers()["location"]).toMatch(/\/masuk\?next=%2Fadmin$/);
+    expect(r.headers()["location"]).toMatch(/\/login\?next=%2Fadmin$/);
     expect(await r.text()).not.toContain("admin-home");
     await page.goto("/admin");
     await expect(page.getByTestId("login-form")).toBeVisible();
   });
 
   test("halaman privat tidak diindeks", async ({ page }) => {
-    await page.goto("/masuk");
+    await page.goto("/login");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 });
 
 test.describe("masuk", () => {
   test("kredensial salah -> pesan generik, password tidak dikirim ke log/URL", async ({ page }) => {
-    await page.goto("/masuk");
+    await page.goto("/login");
     await page.getByLabel("Email").fill("orang@uji.test");
     await page.getByLabel("Kata sandi").fill("salah-sekali");
     await page.getByRole("button", { name: "Masuk" }).click();
@@ -79,7 +79,7 @@ test.describe("masuk", () => {
   });
 
   test("input tidak valid ditolak server tanpa memanggil Auth", async ({ page }) => {
-    await page.goto("/masuk");
+    await page.goto("/login");
     await page.getByLabel("Email").fill("bukan-email");
     await page.getByLabel("Kata sandi").fill("123");
     await page.getByRole("button", { name: "Masuk" }).click();
@@ -89,7 +89,7 @@ test.describe("masuk", () => {
 
   for (const bad of ["//evil.com", "https://evil.com/x", "/\\evil.com", "%2F%2Fevil.com"]) {
     test(`?next=${bad} tidak bisa dipakai open redirect`, async ({ page }) => {
-      await page.goto(`/masuk?next=${encodeURIComponent(bad)}`);
+      await page.goto(`/login?next=${encodeURIComponent(bad)}`);
       const v = await page.locator('input[name="next"]').inputValue();
       expect(v.startsWith("/") && !v.startsWith("//") && !v.includes("evil")).toBe(true);
     });
