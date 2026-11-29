@@ -20,8 +20,8 @@ jobs:
       - name: Lint — tidak ada resolusi "latest", satu versi untuk semua workflow
         run: |
           set -euo pipefail
-          if grep -rnE "supabase/setup-cli" .github/workflows; then echo "::error::pakai ./.github/actions/setup-supabase-cli (versi dipin), bukan supabase/setup-cli"; exit 1; fi
-          if grep -rnE "npx +supabase|npm (i|install) .*supabase( |$)" .github/workflows; then echo "::error::Supabase CLI hanya boleh lewat aksi versi dipin"; exit 1; fi
+          if grep -rnE --exclude=supabase-cli-pin.yml "supabase/setup-cli" .github/workflows; then echo "::error::pakai ./.github/actions/setup-supabase-cli (versi dipin), bukan supabase/setup-cli"; exit 1; fi
+          if grep -rnE --exclude=supabase-cli-pin.yml "npx +supabase|npm (i|install) .*supabase( |$)" .github/workflows; then echo "::error::Supabase CLI hanya boleh lewat aksi versi dipin"; exit 1; fi
           python3 - <<'PY'
           import glob, sys, yaml
           pins = {}
