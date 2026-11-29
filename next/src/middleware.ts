@@ -23,11 +23,36 @@ function setRequestHeaders(response: NextResponse, request: NextRequest, extra: 
   response.headers.set("x-middleware-override-headers", [...names].join(","));
 }
 
+/**
+ * next-intl membentuk URL rewrite/redirect dari request.url, yang di server standalone berhost "localhost" walau
+ * permintaan datang lewat host lain (127.0.0.1, domain di balik proxy Hostinger). Rewrite dengan host berbeda
+ * diperlakukan Next sebagai rewrite EKSTERNAL (memantul jadi 307), dan redirect akan mengarah ke localhost.
+ * Keduanya diselaraskan ke host permintaan (rewrite) atau dijadikan relatif (redirect).
+ */
+function alignHost(response: NextResponse, request: NextRequest) {
+  const host = request.nextUrl.host;
+  const rw = response.headers.get("x-middleware-rewrite");
+  if (rw) {
+    try {
+      const u = new URL(rw);
+      if (u.host !== host) { u.protocol = request.nextUrl.protocol; u.host = host; response.headers.set("x-middleware-rewrite", u.toString()); }
+    } catch { /* biarkan */ }
+  }
+  const loc = response.headers.get("location");
+  if (loc) {
+    try {
+      const u = new URL(loc, request.nextUrl);
+      if (u.host !== host) response.headers.set("location", u.pathname + u.search + u.hash);
+    } catch { /* biarkan */ }
+  }
+}
+
 export default async function middleware(request: NextRequest) {
   // Karakter khusus di alamat (%27, |, ^, dst.) membuat Next 15 + next-intl macet pada proxy internal; ditolak lebih awal.
   if (!OK_PATH.test(request.nextUrl.pathname)) return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const nonce = makeNonce(), csp = buildCsp(nonce);
   const response = intl(request);
+  alignHost(response, request);
   // Menyegarkan cookie sesi Supabase pada respons yang sama (tidak memblokir bila Supabase belum dikonfigurasi).
   await updateSession(request, response);
   // Cookie yang baru disegarkan juga diteruskan ke Server Components di permintaan yang sama (bukan hanya ke browser),
