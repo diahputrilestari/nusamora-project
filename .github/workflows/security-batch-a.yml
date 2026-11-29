@@ -56,6 +56,11 @@ jobs:
           node ops/tests/sri-check.test.mjs
       - name: UI RSVP + kode edit (Chromium, Postgres sungguhan)
         run: python3 ops/tests/invite-rsvp-code.ui.test.py
+      - name: Penjaga keamanan 14 template Signature (A1-A3, A5)
+        run: node ops/tests/signature-security-guard.test.mjs
+      - name: SRI di browser (vendor Signature + CDN asli dengan integrity)
+        env: { SRI_NETWORK: "1" }
+        run: python3 ops/tests/sri-browser.ui.test.py
   sri:
     # Gagal sampai `node ops/sri/sri.mjs fetch && node ops/sri/sri.mjs apply` dijalankan (lihat workflow sri-lock).
     runs-on: ubuntu-latest
