@@ -22,6 +22,8 @@ export const PATHNAMES = {
   "/dashboard": "/dashboard",
   "/admin": "/admin",
   "/create": { id: "/buat", en: "/create" },
+  "/editor": "/editor",
+  "/payment": { id: "/pembayaran", en: "/payment" },
   "/pricing": { id: "/paket", en: "/pricing" },
   "/templates": { id: "/template", en: "/templates" },
   "/articles": { id: "/artikel", en: "/article" },
@@ -40,7 +42,7 @@ export const isValidSlug = (s: string): boolean => s.length >= 3 && s.length <= 
 export const RESERVED_SEGMENTS: readonly string[] = [
   // rute aplikasi Next.js (semua bentuk publik + nama internal)
   "login", "register", "dashboard", "admin", "paket", "pricing", "template", "templates", "artikel", "article", "articles",
-  "api", "auth", "logout", "reset-password", "forgot-password", "account", "settings", "checkout", "invoice", "editor", "preview", "create",
+  "api", "auth", "logout", "reset-password", "forgot-password", "account", "settings", "checkout", "invoice", "editor", "preview", "create", "payment",
   // nama lama yang tetap dicadangkan (pernah dipakai situs vanilla / tautan SEO lama)
   "masuk", "daftar", "akun", "lupa-password", "atur-password", "buat", "pembayaran", "admin-keamanan", "cari-teman", "konten",
   "bantuan", "tutorial", "info", "portofolio", "syarat-ketentuan", "kebijakan-privasi", "live", "undangan",

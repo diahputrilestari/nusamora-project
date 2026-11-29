@@ -33,8 +33,8 @@ test("login pelanggan -> dashboard -> template -> atur link -> draft dibuat", as
   await expect(f.getByLabel("Link undangan")).toHaveValue("raka-sinta");
   await expect(page.getByTestId("slug-status")).toContainText("raka-sinta tersedia");
   await f.getByRole("button", { name: "Buat draft undangan" }).click();
-  await expect(page).toHaveURL(/\/dashboard\?dibuat=raka-sinta$/);
-  await expect(page.getByTestId("created-notice")).toContainText("nusamora.com/raka-sinta");
+  await expect(page).toHaveURL(/\/editor\?id=11111111-1111-4111-8111-111111111111$/);
+  await expect(page.getByTestId("editor-title")).toBeVisible();
   const c = await calls(page);
   expect(c.filter((x) => x.fn === "create_invitation").map((x) => x.args)).toEqual([{ p_template: "joglo-klasik", p_category: "engagement", p_slug: "raka-sinta" }]);
   expect(c.find((x) => x.fn === "create_invitation")?.auth).toBe(true);

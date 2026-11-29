@@ -165,8 +165,9 @@
     "colAmount": "Amount",
     "colCreated": "Created",
     "open": "Open",
-    "created": "Draft invitation {url} was created.",
-    "newInvitation": "Create a new invitation"
+    "newInvitation": "Create a new invitation",
+    "edit": "Edit",
+    "pay": "Pay"
   },
   "auth2": {
     "noAccount": "No account yet? Sign up"
@@ -245,5 +246,209 @@
       "title": "Template does not match the package",
       "body": "This template belongs to another package. Choose a template for your package."
     }
+  },
+  "editor": {
+    "lead": "Fill in and customise your invitation. Changes are saved automatically, so you can leave and continue anytime.",
+    "names": {
+      "wedding": {
+        "a": "Bride's name",
+        "b": "Groom's name"
+      },
+      "engagement": {
+        "a": "Bride-to-be's name",
+        "b": "Groom-to-be's name"
+      },
+      "birthday": {
+        "a": "Birthday person's name",
+        "b": "-"
+      },
+      "graduation": {
+        "a": "Graduate's name",
+        "b": "-"
+      },
+      "aqiqah": {
+        "a": "Child's name",
+        "b": "Parents' names"
+      },
+      "seminar": {
+        "a": "Event name",
+        "b": "Organizer"
+      },
+      "corporate": {
+        "a": "Event name",
+        "b": "Company / organizer"
+      },
+      "other": {
+        "a": "Event name",
+        "b": "Organizer"
+      }
+    },
+    "sec": {
+      "info": "Main details",
+      "event": "Date & venue",
+      "welcome": "Welcome message",
+      "photos": "Photos",
+      "design": "Design & text",
+      "features": "Invitation features"
+    },
+    "f": {
+      "date": "Event date",
+      "eventName": "Main event name",
+      "start": "Start time",
+      "end": "End time",
+      "tz": "Time zone",
+      "venue": "Venue name",
+      "address": "Full address",
+      "maps": "Google Maps link",
+      "welcome": "Welcome message",
+      "cover": "Cover photo",
+      "gallery": "Gallery",
+      "palette": "Invitation colour",
+      "font": "Typeface",
+      "accent": "Accent colour (optional)",
+      "opening": "Opening line",
+      "quote": "Quote / verse",
+      "closing": "Closing line",
+      "secGallery": "Show the gallery section",
+      "secMap": "Show the venue & map section",
+      "bank": "Bank / e-wallet",
+      "number": "Account number",
+      "holder": "Account holder"
+    },
+    "ph": {
+      "eventName": "E.g. Wedding ceremony",
+      "venue": "E.g. Kenanga Hall",
+      "welcome": "With joy, we invite you…"
+    },
+    "feat": {
+      "rsvp": "RSVP",
+      "rsvpD": "Guests confirm attendance through a personal link.",
+      "guestbook": "Guestbook",
+      "guestbookD": "Guests leave wishes and prayers.",
+      "countdown": "Countdown",
+      "music": "Play background music",
+      "gift": "Digital gift",
+      "giftD": "Show account details for guests who wish to send a gift."
+    },
+    "photosDesc": "Photos are resized automatically before upload (PNG/JPG/WebP, max {mb} MB after resizing). Up to {n} gallery photos.",
+    "chooseCover": "Choose cover photo",
+    "addPhotos": "Add photos",
+    "uploading": "Uploading…",
+    "galleryAlt": "Gallery photo {n}",
+    "removePhoto": "Remove photo {n}",
+    "galleryFull": "The gallery is full ({n} photos).",
+    "galleryTrim": "Only the first {n} photos were uploaded (gallery limit).",
+    "resetAccent": "Use the default colour",
+    "photoErrors": {
+      "type": "PNG, JPG or WebP only.",
+      "size": "Maximum photo size is 15 MB.",
+      "read": "The photo could not be read.",
+      "tooBig": "The photo is too large after resizing.",
+      "upload": "Upload failed. Please try again."
+    },
+    "save": {
+      "saved": "Saved",
+      "savedAt": "Saved {time}",
+      "dirty": "Unsaved changes…",
+      "busy": "Saving…"
+    },
+    "saveErrors": {
+      "tidak_ditemukan": "Invitation not found.",
+      "tidak_dapat_diubah": "This invitation is locked (payment pending or taken down).",
+      "konten_tidak_valid": "The content is invalid or too long.",
+      "konten_tidak_sesuai_paket": "The content does not match the package.",
+      "opsi_tidak_didukung": "This design option is not supported by the template.",
+      "foto_tidak_valid": "A photo is invalid. Please upload it again.",
+      "avatar_tidak_valid": "Invalid avatar choice.",
+      "input": "Invalid input.",
+      "auth": "Your session has ended. Please sign in again.",
+      "network": "Saving failed. Check your connection and press Save now."
+    },
+    "saveNow": "Save now",
+    "completeness": "Completeness {pct}%",
+    "checks": {
+      "name": "Event name",
+      "partner": "Partner's name",
+      "date": "Event date",
+      "start": "Start time",
+      "venue": "Venue",
+      "cover": "Cover photo",
+      "gallery": "Gallery photo",
+      "design": "Invitation colour"
+    },
+    "val": {
+      "title": "Please complete the following first:"
+    },
+    "banner": {
+      "pendingTitle": "Payment pending",
+      "pending": "The invitation is locked while the payment is in progress.",
+      "toPayment": "View payment",
+      "activeTitle": "Invitation published",
+      "active": "Your invitation is live at {url}. Changes are saved immediately.",
+      "takedown": "This invitation was taken down by a moderator and cannot be edited. Please contact NusaMora support."
+    },
+    "pkg": {
+      "essential": "Essential 2D",
+      "signature": "Signature 3D",
+      "luxe": "Luxe Live"
+    },
+    "pkgNotice": "{pkg}-specific settings (scene, camera, venue) keep their saved values and the theme defaults.",
+    "publish": "Publish & pay",
+    "continuePay": "Continue payment",
+    "publishNote": "You will be redirected to the Midtrans payment page. The invitation goes live once payment is verified.",
+    "payErrors": {
+      "data_belum_lengkap": "The invitation details are incomplete.",
+      "sudah_aktif": "This invitation is already published and active.",
+      "tidak_dapat_dipublikasi": "This invitation cannot be published.",
+      "paket_tidak_valid": "Package not available.",
+      "harga_tidak_valid": "Invalid package price.",
+      "akun_ditangguhkan": "Your account is suspended.",
+      "unauthorized": "Session ended. Please sign in again.",
+      "auth": "Session ended. Please sign in again.",
+      "terlalu_banyak_permintaan": "Too many attempts. Please try again in a few minutes.",
+      "konfigurasi": "Payments are not configured on the server.",
+      "midtrans": "Could not create the payment. Please try again.",
+      "input": "Invalid request.",
+      "network": "The payment service cannot be reached. Please try again."
+    },
+    "legacy": {
+      "title": "Invitation package not set",
+      "body": "This invitation was created with an older version. Create a new invitation from Packages.",
+      "cta": "Choose a package"
+    }
+  },
+  "payment": {
+    "title": "Payment status",
+    "order": "Order number",
+    "plan": "Package",
+    "amount": "Amount",
+    "invitation": "Invitation",
+    "invoice": "Invoice",
+    "paidAt": "Paid",
+    "activeUntil": "Active until",
+    "days": "{n} days",
+    "status": {
+      "pending": "Awaiting payment",
+      "paid": "Payment successful",
+      "failed": "Payment failed",
+      "cancelled": "Payment cancelled",
+      "expired": "Payment expired",
+      "refunded": "Refunded"
+    },
+    "statusBody": {
+      "pending": "Complete the payment on Midtrans. The status updates automatically once Midtrans confirms.",
+      "paid": "Your invitation is now live.",
+      "failed": "The payment was declined. You can try again from the editor.",
+      "cancelled": "The invitation is back in draft and can be edited or paid again.",
+      "expired": "The payment window has passed. Create a new payment from the editor.",
+      "refunded": "This order has been refunded."
+    },
+    "continue": "Continue payment",
+    "check": "Check status",
+    "cancel": "Cancel payment",
+    "actionError": "Could not reach the payment service. Please try again.",
+    "open": "Open invitation",
+    "toDashboard": "Go to dashboard",
+    "toEditor": "Go to editor"
   }
 }

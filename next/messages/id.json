@@ -165,8 +165,9 @@
     "colAmount": "Jumlah",
     "colCreated": "Dibuat",
     "open": "Buka",
-    "created": "Draft undangan {url} berhasil dibuat.",
-    "newInvitation": "Buat undangan baru"
+    "newInvitation": "Buat undangan baru",
+    "edit": "Ubah",
+    "pay": "Bayar"
   },
   "auth2": {
     "noAccount": "Belum punya akun? Daftar"
@@ -245,5 +246,209 @@
       "title": "Template tidak cocok dengan paket",
       "body": "Template ini milik paket lain. Pilih template yang sesuai dengan paket Anda."
     }
+  },
+  "editor": {
+    "lead": "Isi dan sesuaikan undangan Anda. Perubahan tersimpan otomatis, jadi Anda bisa keluar dan melanjutkan kapan saja.",
+    "names": {
+      "wedding": {
+        "a": "Nama mempelai wanita",
+        "b": "Nama mempelai pria"
+      },
+      "engagement": {
+        "a": "Nama calon mempelai wanita",
+        "b": "Nama calon mempelai pria"
+      },
+      "birthday": {
+        "a": "Nama yang berulang tahun",
+        "b": "-"
+      },
+      "graduation": {
+        "a": "Nama wisudawan/wisudawati",
+        "b": "-"
+      },
+      "aqiqah": {
+        "a": "Nama anak",
+        "b": "Nama orang tua"
+      },
+      "seminar": {
+        "a": "Nama acara",
+        "b": "Penyelenggara"
+      },
+      "corporate": {
+        "a": "Nama acara",
+        "b": "Perusahaan / penyelenggara"
+      },
+      "other": {
+        "a": "Nama acara",
+        "b": "Penyelenggara"
+      }
+    },
+    "sec": {
+      "info": "Informasi utama",
+      "event": "Waktu & lokasi",
+      "welcome": "Kata sambutan",
+      "photos": "Foto",
+      "design": "Desain & teks",
+      "features": "Komponen undangan"
+    },
+    "f": {
+      "date": "Tanggal acara",
+      "eventName": "Nama acara utama",
+      "start": "Jam mulai",
+      "end": "Jam selesai",
+      "tz": "Zona waktu",
+      "venue": "Nama lokasi",
+      "address": "Alamat lengkap",
+      "maps": "Tautan Google Maps",
+      "welcome": "Kata sambutan",
+      "cover": "Foto sampul",
+      "gallery": "Galeri",
+      "palette": "Warna undangan",
+      "font": "Gaya huruf",
+      "accent": "Warna aksen (opsional)",
+      "opening": "Kalimat pembuka",
+      "quote": "Kutipan / ayat",
+      "closing": "Kalimat penutup",
+      "secGallery": "Tampilkan bagian galeri",
+      "secMap": "Tampilkan bagian lokasi & peta",
+      "bank": "Nama bank / e-wallet",
+      "number": "Nomor rekening",
+      "holder": "Atas nama"
+    },
+    "ph": {
+      "eventName": "Mis. Akad Nikah",
+      "venue": "Mis. Gedung Serbaguna Kenanga",
+      "welcome": "Dengan memohon rahmat Tuhan, kami mengundang Anda…"
+    },
+    "feat": {
+      "rsvp": "RSVP",
+      "rsvpD": "Tamu mengonfirmasi kehadiran lewat link pribadi.",
+      "guestbook": "Buku ucapan",
+      "guestbookD": "Tamu menulis ucapan dan doa.",
+      "countdown": "Hitung mundur",
+      "music": "Putar musik latar",
+      "gift": "Hadiah digital",
+      "giftD": "Tampilkan rekening untuk tamu yang ingin memberi hadiah."
+    },
+    "photosDesc": "Foto diperkecil otomatis sebelum diunggah (PNG/JPG/WebP, maks. {mb} MB setelah dikecilkan). Galeri maksimal {n} foto.",
+    "chooseCover": "Pilih foto sampul",
+    "addPhotos": "Tambah foto",
+    "uploading": "Mengunggah…",
+    "galleryAlt": "Foto galeri {n}",
+    "removePhoto": "Hapus foto {n}",
+    "galleryFull": "Galeri sudah penuh ({n} foto).",
+    "galleryTrim": "Hanya {n} foto pertama yang diunggah (batas galeri).",
+    "resetAccent": "Pakai warna bawaan",
+    "photoErrors": {
+      "type": "Hanya PNG, JPG, atau WebP.",
+      "size": "Ukuran foto maksimal 15 MB.",
+      "read": "Foto tidak bisa dibaca.",
+      "tooBig": "Foto terlalu besar setelah dikecilkan.",
+      "upload": "Gagal mengunggah foto. Coba lagi."
+    },
+    "save": {
+      "saved": "Tersimpan",
+      "savedAt": "Tersimpan {time}",
+      "dirty": "Perubahan belum disimpan…",
+      "busy": "Menyimpan…"
+    },
+    "saveErrors": {
+      "tidak_ditemukan": "Undangan tidak ditemukan.",
+      "tidak_dapat_diubah": "Undangan ini sedang dikunci (menunggu pembayaran atau diturunkan).",
+      "konten_tidak_valid": "Isi undangan tidak valid atau terlalu panjang.",
+      "konten_tidak_sesuai_paket": "Isi tidak sesuai paket undangan.",
+      "opsi_tidak_didukung": "Pilihan desain tidak didukung template ini.",
+      "foto_tidak_valid": "Ada foto yang tidak valid. Unggah ulang foto tersebut.",
+      "avatar_tidak_valid": "Pilihan avatar tidak valid.",
+      "input": "Isian tidak valid.",
+      "auth": "Sesi Anda berakhir. Silakan masuk lagi.",
+      "network": "Gagal menyimpan. Periksa koneksi lalu tekan Simpan sekarang."
+    },
+    "saveNow": "Simpan sekarang",
+    "completeness": "Kelengkapan {pct}%",
+    "checks": {
+      "name": "Nama acara",
+      "partner": "Nama pasangan",
+      "date": "Tanggal acara",
+      "start": "Jam mulai",
+      "venue": "Lokasi",
+      "cover": "Foto sampul",
+      "gallery": "Foto galeri",
+      "design": "Warna undangan"
+    },
+    "val": {
+      "title": "Lengkapi data berikut sebelum melanjutkan:"
+    },
+    "banner": {
+      "pendingTitle": "Menunggu pembayaran",
+      "pending": "Isi undangan dikunci selama pembayaran berjalan.",
+      "toPayment": "Lihat pembayaran",
+      "activeTitle": "Undangan sudah dipublikasikan",
+      "active": "Undangan aktif di {url}. Perubahan langsung tersimpan.",
+      "takedown": "Undangan ini diturunkan oleh moderator dan tidak dapat diubah. Hubungi dukungan NusaMora."
+    },
+    "pkg": {
+      "essential": "Essential 2D",
+      "signature": "Signature 3D",
+      "luxe": "Luxe Live"
+    },
+    "pkgNotice": "Pengaturan khusus {pkg} (scene, kamera, venue) tetap memakai pengaturan tersimpan dan bawaan tema.",
+    "publish": "Publikasikan & bayar",
+    "continuePay": "Lanjutkan pembayaran",
+    "publishNote": "Anda akan diarahkan ke halaman pembayaran Midtrans. Undangan aktif setelah pembayaran terverifikasi.",
+    "payErrors": {
+      "data_belum_lengkap": "Data undangan belum lengkap.",
+      "sudah_aktif": "Undangan ini sudah dipublikasikan dan masih aktif.",
+      "tidak_dapat_dipublikasi": "Undangan ini tidak dapat dipublikasikan.",
+      "paket_tidak_valid": "Paket tidak tersedia.",
+      "harga_tidak_valid": "Harga paket tidak valid.",
+      "akun_ditangguhkan": "Akun Anda sedang ditangguhkan.",
+      "unauthorized": "Sesi berakhir. Silakan masuk kembali.",
+      "auth": "Sesi berakhir. Silakan masuk kembali.",
+      "terlalu_banyak_permintaan": "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.",
+      "konfigurasi": "Pembayaran belum dikonfigurasi di server.",
+      "midtrans": "Gagal membuat transaksi pembayaran. Silakan coba lagi.",
+      "input": "Permintaan tidak valid.",
+      "network": "Layanan pembayaran belum dapat dihubungi. Coba lagi."
+    },
+    "legacy": {
+      "title": "Paket undangan belum ditentukan",
+      "body": "Undangan ini dibuat dengan versi lama. Buat undangan baru melalui Pilih Paket.",
+      "cta": "Pilih paket"
+    }
+  },
+  "payment": {
+    "title": "Status pembayaran",
+    "order": "Nomor pesanan",
+    "plan": "Paket",
+    "amount": "Jumlah",
+    "invitation": "Undangan",
+    "invoice": "Invoice",
+    "paidAt": "Dibayar",
+    "activeUntil": "Aktif hingga",
+    "days": "{n} hari",
+    "status": {
+      "pending": "Menunggu pembayaran",
+      "paid": "Pembayaran berhasil",
+      "failed": "Pembayaran gagal",
+      "cancelled": "Pembayaran dibatalkan",
+      "expired": "Pembayaran kedaluwarsa",
+      "refunded": "Dana dikembalikan"
+    },
+    "statusBody": {
+      "pending": "Selesaikan pembayaran di Midtrans. Status diperbarui otomatis setelah Midtrans mengonfirmasi.",
+      "paid": "Undangan Anda sudah aktif.",
+      "failed": "Pembayaran ditolak. Anda dapat mencoba lagi dari editor.",
+      "cancelled": "Undangan kembali ke draft dan dapat diubah atau dibayar ulang.",
+      "expired": "Batas waktu pembayaran habis. Silakan buat pembayaran baru dari editor.",
+      "refunded": "Dana pesanan ini telah dikembalikan."
+    },
+    "continue": "Lanjutkan pembayaran",
+    "check": "Cek status",
+    "cancel": "Batalkan pembayaran",
+    "actionError": "Tidak dapat menghubungi layanan pembayaran. Coba lagi.",
+    "open": "Buka undangan",
+    "toDashboard": "Ke dashboard",
+    "toEditor": "Ke editor"
   }
 }

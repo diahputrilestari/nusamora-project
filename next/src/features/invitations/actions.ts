@@ -66,5 +66,5 @@ export async function createInvitationAction(_prev: CreateState, form: FormData)
     return { error: "unavailable" };
   }
   log.info("create_invitation_ok");
-  return redirect({ href: { pathname: "/dashboard", query: { dibuat: slug } }, locale });
+  return redirect({ href: { pathname: "/editor", query: { id } }, locale });
 }

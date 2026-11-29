@@ -8,7 +8,7 @@ import { logoutAction } from "@/features/auth/actions";
 import { getMyDashboard } from "@/features/dashboard/data";
 import { formatPrice } from "@/features/marketing/data";
 import { requireUser } from "@/lib/auth/session";
-import { hrefFor, isValidSlug, toLocale } from "@/lib/routing/routes";
+import { hrefFor, toLocale } from "@/lib/routing/routes";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -16,9 +16,8 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  * Dashboard pelanggan: undangan dan riwayat transaksi milik pengguna (RLS + filter user_id).
  * Penjaga dipanggil di halaman (bukan hanya layout): layout dan halaman dirender paralel oleh Next.
  */
-export default async function DashboardPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = toLocale((await params).locale);
-  const created = (await searchParams).dibuat;
   setRequestLocale(locale);
   const user = await requireUser(locale, hrefFor("/dashboard", locale));
   const [t, td, data] = await Promise.all([getTranslations("dashboard"), getTranslations("dashboardData"), getMyDashboard(user.id)]);
@@ -33,7 +32,6 @@ export default async function DashboardPage({ params, searchParams }: { params: 
           <Button type="submit" variant="outline" size="sm">{t("logout")}</Button>
         </form>
       </div>
-      {typeof created === "string" && isValidSlug(created) ? <div data-testid="created-notice"><Alert tone="success">{td("created", { url: `nusamora.com/${created}` })}</Alert></div> : null}
       <div><a href={hrefFor("/templates", locale)} className="inline-flex rounded-full bg-deep px-5 py-2.5 text-sm font-semibold text-white hover:bg-royal" data-testid="new-invitation">{td("newInvitation")}</a></div>
       {data.error ? <Alert tone="warning">{t("emptyText")}</Alert> : null}
       <Card>
@@ -46,7 +44,11 @@ export default async function DashboardPage({ params, searchParams }: { params: 
                 {data.invitations.map((i) => (
                   <tr key={i.id} className="border-t border-pale">
                     <td className="py-2 font-medium text-midnight">{i.title}</td><td><Badge>{i.status}</Badge></td><td>{d(i.eventDate)}</td><td>{i.guestCount}</td>
-                    <td>{i.slug && i.status === "aktif" ? <a href={`/${i.slug}`} className="text-deep underline underline-offset-4" target="_blank" rel="noopener">{td("open")}</a> : null}</td>
+                    <td className="space-x-3 whitespace-nowrap">
+                      {i.slug && i.status === "aktif" ? <a href={`/${i.slug}`} className="text-deep underline underline-offset-4" target="_blank" rel="noopener">{td("open")}</a> : null}
+                      {["draft", "aktif", "menunggu_pembayaran"].includes(i.status) ? <a href={`${hrefFor("/editor", locale)}?id=${i.id}`} className="text-deep underline underline-offset-4">{td("edit")}</a> : null}
+                      {data.pendingOrders[i.id] ? <a href={`${hrefFor("/payment", locale)}?order_id=${data.pendingOrders[i.id]}`} className="font-semibold text-deep underline underline-offset-4">{td("pay")}</a> : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -2,7 +2,7 @@
 // Port 54399. GET /__calls = riwayat RPC (untuk asersi), POST /__reset = kosongkan. Bukan untuk produksi.
 import http from "node:http";
 const calls = [];
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey,authorization,content-type,x-client-info,prefer,accept-profile,content-profile", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey,authorization,content-type,x-client-info,prefer,accept-profile,content-profile,cache-control,x-upsert,x-supabase-api-version", "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS" };
 const A = "a".repeat(32), B = "b".repeat(32);
 const BASE = { title: "Pernikahan Uji", template_id: "romantic-garden", category: "wedding", event_date: "2027-03-14", experience: "2d", liveGuest: false, expires_at: "2027-06-01T00:00:00Z" };
 const INV = {
@@ -21,6 +21,20 @@ const mkToken = () => { const now = Math.floor(Date.now() / 1000); return `${b64
 const tokens = new Set();
 const session = () => { const t = mkToken(); tokens.add(t); return { access_token: t, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "refresh-uji", user: USER }; };
 const authed = (req) => tokens.has(String(req.headers["authorization"] ?? "").replace(/^Bearer /i, ""));
+// Undangan milik pelanggan tiruan (editor / pembayaran). ID lain = bukan milik pengguna.
+const ID_DRAFT = "11111111-1111-4111-8111-111111111111", ID_PEND = "22222222-2222-4222-8222-222222222222", ID_SIG = "33333333-3333-4333-8333-333333333333", ID_INCOMPLETE = "44444444-4444-4444-8444-444444444444";
+const MY_INV = {
+  [ID_DRAFT]: { id: ID_DRAFT, title: "Undangan Wedding", category: "wedding", template_id: "joglo-klasik", package_type: "essential", slug: "raka-sinta", status: "draft", event_date: null, content: {}, moderation: "none", expires_at: null, guest_count: 0 },
+  [ID_PEND]: { id: ID_PEND, title: "Dewi & Raka", category: "wedding", template_id: "joglo-klasik", package_type: "essential", slug: "dewi-raka", status: "menunggu_pembayaran", event_date: "2027-03-14", content: { names: { a: "Dewi", b: "Raka" } }, moderation: "none", expires_at: null, guest_count: 0 },
+  [ID_SIG]: { id: ID_SIG, title: "Bali", category: "birthday", template_id: "bali-royal", package_type: "signature", slug: "ultah-bali", status: "draft", event_date: null, content: { names: { a: "Sinta" }, scene: { preset: "pura" }, camera: { speed: 3 } }, moderation: "none", expires_at: null, guest_count: 0 },
+  [ID_INCOMPLETE]: { id: ID_INCOMPLETE, title: "Lengkap di klien", category: "seminar", template_id: "joglo-klasik", package_type: "essential", slug: "seminar-x", status: "draft", event_date: "2027-01-01", content: {}, moderation: "none", expires_at: null, guest_count: 0 },
+};
+const PAY = {
+  "NM-ORDER-2222": { order_id: "NM-ORDER-2222", status: "pending", amount: 71200, plan_id: "essential", plan_name: "Essential", duration_days: 90, redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/tok-pending", invoice_number: null, invitation: { id: ID_PEND, title: "Dewi & Raka", slug: "dewi-raka", status: "menunggu_pembayaran", expires_at: null } },
+  "NM-PAID-0001": { order_id: "NM-PAID-0001", status: "paid", amount: 71200, plan_id: "essential", plan_name: "Essential", duration_days: 90, paid_at: "2026-11-20T03:00:00Z", redirect_url: "https://evil.example/x", invoice_number: "INV-2026-0001", invitation: { id: ID_DRAFT, title: "Uji", slug: "uji-undangan", status: "aktif", expires_at: "2027-02-18T00:00:00Z" } },
+};
+const ALLOWED_KEYS = { essential: ["names", "welcome", "event", "photos", "avatars", "music", "features", "gift", "design2d", "texts", "sections", "couple", "events", "story", "accounts"], signature: ["names", "welcome", "event", "photos", "avatars", "music", "features", "gift", "scene", "camera", "anim", "cinematic", "texts", "couple", "events", "story", "accounts"] };
+const readBody = (req) => new Promise((r) => { let raw = ""; req.on("data", (d) => (raw += d)); req.on("end", () => r(raw)); });
 const json = (res, status, body) => { res.writeHead(status, { "Content-Type": "application/json", ...CORS }); res.end(JSON.stringify(body)); };
 http.createServer((req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
@@ -55,20 +69,60 @@ http.createServer((req, res) => {
     return json(res, 200, [
       { slug: "joglo-klasik", name: "Joglo Klasik", description: "Tema jawa", thumbnail_url: "/assets/img/og-nusamora.png", package_type: "essential", categories: ["wedding"], sort: 1 },
       { slug: "bali-royal", name: "Bali Royal", description: "3D Bali", thumbnail_url: "https://evil.example/thumb.png", package_type: "signature", categories: ["wedding"], sort: 2 },
-    ].filter((t) => !want || t.slug === want).map((t) => (t.slug === "joglo-klasik" ? { ...t, categories: ["wedding", "engagement"] } : t)));
+    ].filter((t) => !want || t.slug === want).map((t) => (t.slug === "joglo-klasik"
+      ? { ...t, categories: ["wedding", "engagement", "seminar"], capabilities: { palettes: [{ id: "sage", name: "Sage" }, { id: "gold", name: "Emas" }], fonts: ["classic", "modern"] } } : t)));
   }
-  if (u.pathname === "/rest/v1/invitations" || u.pathname === "/rest/v1/invoices") {
-    calls.push({ fn: `rest_${u.pathname.slice(9)}`, args: Object.fromEntries(u.searchParams), auth: authed(req) });
-    return authed(req) ? json(res, 200, []) : json(res, 200, []);
+  if (u.pathname === "/rest/v1/invitations") {
+    calls.push({ fn: "rest_invitations", args: Object.fromEntries(u.searchParams), auth: authed(req) });
+    if (!authed(req)) return json(res, 200, []);
+    const id = (u.searchParams.get("id") ?? "").replace(/^eq\./, "");
+    return json(res, 200, id ? (MY_INV[id] ? [MY_INV[id]] : []) : Object.values(MY_INV));
+  }
+  if (u.pathname === "/rest/v1/invoices") { calls.push({ fn: "rest_invoices", args: Object.fromEntries(u.searchParams), auth: authed(req) }); return json(res, 200, []); }
+  if (u.pathname === "/rest/v1/payments") {
+    calls.push({ fn: "rest_payments", args: Object.fromEntries(u.searchParams), auth: authed(req) });
+    return json(res, 200, authed(req) ? [{ order_id: "NM-ORDER-2222", invitation_id: ID_PEND }].filter((p) => !u.searchParams.get("invitation_id") || u.searchParams.get("invitation_id") === `eq.${p.invitation_id}`) : []);
+  }
+  if (u.pathname.startsWith("/storage/v1/object/")) {
+    return readBody(req).then((raw) => {
+      const path = decodeURIComponent(u.pathname.replace(/^\/storage\/v1\/object\/(invitation-media\/)?/, ""));
+      calls.push({ fn: `storage_${req.method.toLowerCase()}`, args: { path, contentType: req.headers["content-type"] ?? null, body: req.method === "DELETE" ? raw : undefined, size: raw.length }, auth: authed(req) });
+      if (!authed(req)) return json(res, 403, { statusCode: "403", error: "Unauthorized", message: "unauthorized" });
+      if (req.method === "DELETE") return json(res, 200, []);
+      return json(res, 200, { Key: `invitation-media/${path}`, Id: "obj-1" });
+    });
+  }
+  if (u.pathname.startsWith("/functions/v1/")) {
+    return readBody(req).then((raw) => {
+      let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
+      const fn = u.pathname.slice(14);
+      calls.push({ fn: `fn_${fn}`, args: b, auth: authed(req), origin: req.headers["origin"] ?? null });
+      if (!authed(req)) return json(res, 401, { error: "unauthorized" });
+      if (fn === "midtrans-sync") return json(res, 200, { ok: true, status: "pending" });
+      if (fn !== "midtrans-checkout") return json(res, 404, { error: "tidak_ada" });
+      if (b.action === "cancel") return json(res, 200, { ok: true, status: "cancelled" });
+      if (b.invitation_id === ID_INCOMPLETE) return json(res, 422, { error: "data_belum_lengkap", message: "Data undangan belum lengkap.", missing: ["Foto sampul"] });
+      if (!MY_INV[b.invitation_id]) return json(res, 404, { error: "tidak_ditemukan" });
+      return json(res, 200, { ok: true, order_id: "NM-NEW-0001", redirect_url: "https://app.sandbox.midtrans.com/snap/v4/redirection/tok-uji", amount: 71200, plan_id: b.plan_id });
+    });
   }
   let raw = ""; req.on("data", (d) => (raw += d)); req.on("end", () => {
     const m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(u.pathname); if (!m) return json(res, 404, { message: "tidak ada" });
     let a = {}; try { a = JSON.parse(raw || "{}"); } catch { /* abaikan */ }
     calls.push({ fn: m[1], args: a, apikey: req.headers["apikey"] ?? null, auth: authed(req) });
-    const USER_ONLY = ["slug_available", "create_invitation", "set_invitation_theme"];
+    const USER_ONLY = ["slug_available", "create_invitation", "set_invitation_theme", "save_invitation", "my_payment"];
     if (USER_ONLY.includes(m[1]) && !authed(req)) return json(res, 401, { code: "28000", message: "unauthorized" });
     switch (m[1]) {
       case "my_admin": return json(res, 200, null);
+      case "save_invitation": {
+        const inv = MY_INV[a.p_id]; if (!inv) return json(res, 400, { code: "P0001", message: "tidak_ditemukan" });
+        if (inv.status !== "draft" && inv.status !== "aktif") return json(res, 400, { code: "P0001", message: "tidak_dapat_diubah" });
+        if (Object.keys(a.p_content ?? {}).some((k) => !ALLOWED_KEYS[inv.package_type].includes(k))) return json(res, 400, { code: "P0001", message: "konten_tidak_sesuai_paket" });
+        const pref = `http://127.0.0.1:54399/storage/v1/object/public/invitation-media/${UID}/`, ph = a.p_content?.photos ?? {};
+        if ([ph.cover, ...(ph.gallery ?? [])].some((x) => x && !String(x).startsWith(pref))) return json(res, 400, { code: "P0001", message: "foto_tidak_valid" });
+        return json(res, 200, new Date().toISOString());
+      }
+      case "my_payment": return json(res, 200, PAY[a.p_order] ?? { error: "tidak_ditemukan" });
       case "slug_available": return json(res, 200, a.p_slug === "sudah-dipakai" ? { ok: false, reason: "digunakan" } : { ok: true });
       case "create_invitation": return a.p_slug === "balapan" ? json(res, 400, { code: "P0001", message: "slug_digunakan" }) : json(res, 200, "11111111-1111-4111-8111-111111111111");
       case "set_invitation_theme": return json(res, 200, { ok: true, theme: a.p_theme });

@@ -7,7 +7,7 @@ const log = createLogger("marketing");
 
 export type Plan = {
   id: string; name: string; description: string; price: number; basePrice: number; discountName: string | null;
-  durationDays: number | null; galleryLimit: number | null; allow3d: boolean; allowLiveGuest: boolean; features: string[];
+  durationDays: number | null; galleryLimit: number | null; uploadMaxMb: number; allow3d: boolean; allowLiveGuest: boolean; features: string[];
 };
 export type Template = { slug: string; name: string; description: string; thumbnail: string; packageType: string; categories: string[] };
 
@@ -22,7 +22,7 @@ export const getPlans = cache(async (): Promise<Plan[]> => {
       id: text(p.id, 40), name: text(p.name, 60), description: text(p.description, 300),
       price: num(p.price) ?? 0, basePrice: num(p.base_price) ?? num(p.price) ?? 0,
       discountName: p.discount && typeof p.discount === "object" ? text((p.discount as Record<string, unknown>).name, 60) || null : null,
-      durationDays: num(p.duration_days), galleryLimit: num(p.gallery_limit),
+      durationDays: num(p.duration_days), galleryLimit: num(p.gallery_limit), uploadMaxMb: num(p.upload_max_mb) ?? 3,
       allow3d: p.allow_3d === true, allowLiveGuest: p.allow_live_guest === true,
       features: Array.isArray(p.features) ? p.features.map((f) => text(f, 120)).filter(Boolean).slice(0, 20) : [],
     })).filter((p) => p.id);
