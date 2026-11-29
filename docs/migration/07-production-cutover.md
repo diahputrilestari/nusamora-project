@@ -1,184 +1,208 @@
-# NusaMora — Runbook cutover production Next.js (Hostinger)
+# NusaMora — Runbook DIRECT PRODUCTION DEPLOYMENT (Next.js → https://nusamora.com)
 
-Disusun 30 Nov 2026 dari isi repository (kode, workflow, SQL), bukan dari asumsi. **Belum ada yang dideploy dan Supabase production belum disentuh.** Setiap langkah bertanda 👤 hanya bisa dilakukan pemilik.
+Revisi 30 Nov 2026 sesuai keputusan pemilik: **tanpa domain sementara, tanpa staging tambahan**, langsung ke `https://nusamora.com` (belum ada pelanggan aktif). Supabase production tetap dilindungi backup + preflight. Disusun dari isi repository, bukan asumsi.
 
-## 0. Hasil audit final repository
+> Sesi Claude **tidak punya** kredensial Supabase production maupun akses Hostinger. Semua tindakan production dijalankan pemilik — sebagian besar cukup lewat workflow GitHub **`production`** (`.github/workflows/production.yml`: manual, wajib persetujuan environment `production`, konfirmasi `SAYA-YAKIN-INI-PRODUCTION-NUSAMORA`). Langkah bertanda 👤 hanya bisa dilakukan pemilik.
 
-| Item | Hasil |
+## 0. Target yang sudah diverifikasi
+
+| Item | Nilai / hasil |
 |---|---|
-| Branch deploy | `rebuild/app` (GitHub `diahputrilestari/nusamora-project`) |
-| Commit kandidat | **`a985dd27`** — `next-ci` hijau (unit 58/58, e2e 101/101, pindai rahasia bersih: 48 JS klien + config.js), `security-batch-a` hijau. Commit setelahnya hanya dokumentasi. Remote = lokal, working tree bersih. |
-| Perubahan dari 4ab40b3e | (1) **Merge `landing-page`**: 4 commit production terbaru (venue Live *Demon Hunter* & *Halloween*, 29–30 Nov) belum ada di `rebuild/app`; tanpa merge, cutover akan menghilangkan venue itu. (2) Callback Auth memakai Location relatif (lihat Keamanan B1). (3) Slug `editor-3d`, `legacy-admin`, `legacy-editor` dicadangkan. (4) CI memindai bundle klien terhadap rahasia. |
-| Batch 3 selector | Diperbaiki (`e2e/account-guests.spec.ts`); lulus sejak `f7866f69`. |
-| Lockfile | `next/package-lock.json` ada; CI `npm ci` + `check-safe-versions` + `npm audit --omit=dev` lulus. |
-| Node | CI memakai Node **22**; `engines >=20.9.0`. |
-| Build | `npm run build` = `prebuild` (salin `../assets`, `../assets-signature`, `../live` ke `public/`, buat `public/assets/config.js` dari env, salin `admin.html`/`admin-keamanan.html`/`editor.html` ke `legacy-pages/`) → `next build` (standalone) → `postbuild` (salin `public/`, `.next/static`, `legacy-pages/` ke `.next/standalone`). Ukuran standalone ±0,6 GB + aset ±0,5 GB. |
-| Rahasia di klien | Tidak ada: uji unit `security-guard` + langkah CI baru memindai `.next/static` dan `config.js` (`sb_secret_`, Server Key Midtrans, `RATE_LIMIT_SALT`, service role). |
-| Catatan landing-page | `ops/stack/apply-sql.sh` di `landing-page` memuat nama berkas yang tidak ada (`admin-live-theme-assets-`, `admin-live-theme-halloween-maroon`) — hanya memengaruhi harness staging; versi di `rebuild/app` sudah benar. |
+| Repository / branch | `diahputrilestari/nusamora-project` / `rebuild/app` |
+| Commit kode | **`a985dd27`** — `next-ci` hijau (unit 58/58, e2e 101/101, pindai rahasia klien bersih), `security-batch-a` hijau. Commit sesudahnya hanya dokumen + workflow `production` (tidak masuk build Next). Hostinger men-deploy HEAD branch; kode yang terbangun identik dengan `a985dd27` (`git diff a985dd27 HEAD -- next/` kosong). |
+| Sinkron `landing-page` | Dicek ulang 30 Nov ±06:45 WIB: HEAD `landing-page` = `02e2797d`, sudah ter-merge (`556b61a1`). **Tidak ada commit baru.** Cek lagi tepat sebelum cutover: `git fetch && git log --oneline origin/rebuild/app..origin/landing-page` harus kosong. |
+| Root / runtime | `next` / Node.js 22.x (CI memakai 22) |
+| Build / start | `npm run build` (prebuild salin aset vanilla + buat `config.js` dari env → `next build` standalone → postbuild salin aset) / `npm run start` (`node .next/standalone/server.js`) |
+| Port / HOSTNAME | `PORT` dari Hostinger / **jangan diisi** |
+| Callback Auth | `next/src/app/api/auth/callback/route.ts`: tukar `code` PKCE → sesi cookie → redirect relatif ke `?next=` yang dibersihkan |
 
-## 1. Pengaturan Hostinger 👤
+## 1. Checklist preflight final
 
-hPanel → **Websites → Add website → Node.js Apps** (deploy dari GitHub). Paket harus mendukung Node.js (Business / Cloud).
+- [ ] 👤 Tidak ada commit baru di `landing-page` di luar `rebuild/app` (bagian 0).
+- [ ] 👤 GitHub → Settings → Environments → buat **`production`**, required reviewer = Anda; secrets:
+  - `PRODUCTION_DB_URL` — Supabase → Connect → **Session pooler** (port 5432, user `postgres.ixzmogwaaajkyltcnwaf`). Bukan transaction pooler 6543, bukan koneksi langsung IPv6.
+  - `PRODUCTION_SUPABASE_ACCESS_TOKEN` — supabase.com → Account → Access Tokens (cabut setelah cutover).
+  - `BACKUP_PASSPHRASE` — acak panjang; simpan juga di pengelola sandi (tanpa ini backup tidak bisa dibuka).
+- [ ] 👤 Actions → **production** → Run workflow: `phase=preflight`. Harus menunjukkan:
+  - `Target dikonfirmasi: project ixzm…`, koneksi OK.
+  - Prasyarat semua `true` (rsvps, wishes, rl_hit, app_settings, save_invitation, slug_available).
+  - `RPC lengkap` dan `tabel lengkap` (objek yang dipanggil Next + mesin undangan). **Bila ada yang hilang → berhenti**, kirim keluarannya ke saya.
+  - Tabrakan slug = `0`.
+  - Status ketiga SQL (true = sudah pernah diterapkan; aman, semuanya idempoten).
+  - `payment_live_since diset: false`.
+  - Auth: `captcha aktif: false`; template tidak memuat localhost/domain sementara.
+- [ ] 👤 Hostinger: paket mendukung **Node.js Web Apps**; backup berkas situs vanilla (bagian 7 langkah 1).
 
-| Field | Nilai |
-|---|---|
-| Repository | `diahputrilestari/nusamora-project` (beri akses GitHub App Hostinger) |
-| Branch | `rebuild/app` |
-| Root directory | `next` — repo harus ter-clone utuh (build membaca `../assets`; bila tidak ada, build **gagal sengaja**) |
-| Framework | Next.js |
-| Node.js | **22.x** |
-| Package manager | npm (lockfile tersedia) |
-| Build command | `npm run build` |
-| Start command | `npm run start` (= `node .next/standalone/server.js`); biarkan otomatis bila hPanel mendeteksi Next.js |
-| Port | Jangan diatur manual; server membaca `PORT` yang diberikan Hostinger |
-| `HOSTNAME` | **Jangan diisi** (terutama jangan IP) |
-| Domain | Mulai di domain sementara `*.hostingersite.com`; `nusamora.com` dipindah hanya setelah smoke test lulus |
-| SSL | SSL gratis terkelola hPanel; aktifkan untuk domain sementara dan, saat cutover, untuk `nusamora.com` (+ `www` bila dipakai). Aktifkan "Force HTTPS". HSTS sudah dikirim aplikasi (`max-age=604800`). |
+## 2. Backup dan verifikasi backup
 
-## 2. Environment variables (dari kode: `next/src/**`, `next.config.ts`, `scripts/`)
+Otomatis lewat workflow (`phase=backup`; juga dijalankan **lebih dulu** di `phase=migrate`), memakai `ops/backup/backup-db.sh` yang sudah diuji di staging (backup/restore 25/25):
 
-Diisi di dashboard Node.js Hostinger **sebelum build pertama**. `NEXT_PUBLIC_*` ditanam saat build → ubah nilai = build ulang.
+1. `pg_dump -Fc --no-owner --no-privileges --schema=public` + data `auth.users`, `auth.identities`, `auth.mfa_factors` (tanpa itu MFA admin hilang setelah restore).
+2. `pg_restore -l` kedua arsip, `SHA256SUMS`, tar, enkripsi AES-256 (`openssl -pbkdf2`, passphrase `BACKUP_PASSPHRASE`), checksum arsip.
+3. Verifikasi tambahan di workflow: checksum arsip → dekripsi → `SHA256SUMS` isi → `pg_restore -f /dev/null` (membaca dan mendekompresi **seluruh** data) → TOC wajib memuat data `invitations, profiles, invoices, payments, rsvps, wishes, app_settings`.
+4. Arsip terenkripsi disimpan sebagai artefak run (`nusamora-production-backup-<run_id>`, 30 hari). 👤 **Unduh dan simpan di luar GitHub.**
+5. Catatan: skrip menulis satu baris ke `public.backup_log` (log backup panel admin) — satu-satunya penulisan di fase ini.
 
-| Nama | Nilai production | Wajib | Rahasia | Dipakai di |
-|---|---|---|---|---|
-| `APP_ENV` | `production` | Ya | Tidak | `lib/config/environment.ts` (pemisahan staging/production) |
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://ixzmogwaaajkyltcnwaf.supabase.co` | Ya | Tidak | klien Supabase server/browser, `config.js` vanilla |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable key project production (`sb_publishable_…`, sama dengan `assets/config.js` vanilla) | Ya | Tidak (dilindungi RLS) | idem; build menolak kunci `sb_secret_`/service role |
-| `NEXT_PUBLIC_SITE_URL` | domain sementara saat uji, lalu `https://nusamora.com` (build ulang saat cutover) | Ya | Tidak | canonical, hreflang, sitemap, robots, tautan tamu |
-| `CSP_MODE` | `report-only` (awal) → `enforce` setelah laporan bersih | Tidak (default report-only) | Tidak | middleware + header halaman vanilla |
-| `SUPABASE_PRODUCTION_REF` | `ixzmogwaaajkyltcnwaf` | Tidak di production (wajib di staging) | Tidak | penjaga agar staging tidak memakai project production |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | **kosong** saat cutover; diisi bersamaan dengan secret di Supabase (bagian 6) | Tidak | Tidak | widget CAPTCHA login/daftar/lupa sandi |
+Setara manual (mesin dengan PostgreSQL client 17), bila tidak memakai workflow:
+```bash
+read -rs SUPABASE_DB_URL; export SUPABASE_DB_URL     # tempel string Session pooler; tidak masuk riwayat shell
+umask 077; read -rs P; printf '%s' "$P" > ~/.nm-pass; unset P
+BACKUP_DIR=~/nusamora-backups BACKUP_PASSPHRASE_FILE=~/.nm-pass bash ops/backup/backup-db.sh
+cd ~/nusamora-backups && F=$(ls -1t nusamora-db-*.tar.enc | head -1) && sha256sum -c "$F.sha256"
+mkdir -p v && openssl enc -d -aes-256-cbc -pbkdf2 -in "$F" -pass file:$HOME/.nm-pass | tar -x -C v
+cd v/nusamora-db-*/ && sha256sum -c SHA256SUMS && pg_restore -f /dev/null public.dump && pg_restore -f /dev/null authstorage.dump
+pg_restore -l public.dump | grep -E "TABLE DATA public (invitations|profiles|invoices|payments|rsvps|wishes|app_settings) "
+```
+Berkas Storage (foto) tidak ada di dump DB dan tidak diubah oleh cutover. Backup Storage opsional: `ops/backup/backup-storage.mjs`.
 
-**Tidak boleh ada di Hostinger:** service role key, `sb_secret_…`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `RATE_LIMIT_SALT` (semuanya hanya di `supabase secrets` Edge Function).
-`NODE_ENV` diatur Next sendiri. `LEGACY_ASSETS_ROOT` hanya untuk uji lokal; jangan diisi.
+## 3. SQL production — diverifikasi dari isi berkas
 
-## 3. Supabase production — SQL dan Edge Function 👤
+Workflow `phase=migrate`: **backup + verifikasi dulu**, lalu tiap berkas `psql -v ON_ERROR_STOP=1 --single-transaction` (gagal = berkas itu dibatalkan utuh, workflow berhenti), lalu verifikasi hanya-baca. Diuji 30 Nov: ketiganya lulus **dua kali berturut-turut** (idempoten) dalam mode satu transaksi pada salinan rantai skema lokal; juga lulus di Supabase staging #46 dan CI `security-batch-a`.
 
-### 3.1 Prasyarat wajib (sebelum SQL apa pun)
-1. **Backup**: Dashboard → Database → Backups. Plan Free **tidak punya backup harian**, jadi lakukan `pg_dump` manual (atau `ops/backup/backup-db.sh` bila dipakai) ke penyimpanan Anda, dan catat waktunya.
-2. Pastikan target: SQL Editor menampilkan project **`ixzmogwaaajkyltcnwaf`** (bukan staging).
-3. Cek tabrakan slug (hanya baca) — salin query `select slug, status, created_at …` dari komentar baris 4 `backend/reserved-slugs.sql`, tambahkan `'editor-3d','legacy-admin','legacy-editor'` ke array. Hasil harus 0 baris; bila ada, hubungi pemilik undangan sebelum cutover (slug itu tidak akan terjangkau).
-4. Cek prasyarat sudah ada (hanya baca):
-   `select to_regclass('public.rsvps'), to_regclass('public.wishes'), to_regprocedure('public.rl_hit(text,integer,integer,text)'), to_regclass('public.app_settings'), to_regprocedure('public.save_invitation(uuid,text,date,jsonb)');` — semua harus tidak NULL.
-
-### 3.2 Urutan dan risiko
-
-| # | Berkas | Dependensi | Idempoten | Destructive? | Rollback |
+| # | Berkas | Isi aktual | Dependensi | Dampak ke situs vanilla | Rollback (blok di akhir berkas) |
 |---|---|---|---|---|---|
-| 1 | `backend/security-batch-a.sql` (**langkah 1 saja**) | `essential-schema.sql`, `security-schema.sql` (`rl_hit`); gagal keras bila tidak ada | Ya (`if not exists`, `create or replace`, patch `save_invitation` mendeteksi sudah diterapkan) | Tidak menghapus data. **Mengubah hak akses**: `revoke select on rsvps` lalu grant kolom tertentu (kolom `edit_token_hash` tidak terbaca klien); `submit_rsvp` lama diperketat (tidak menimpa berdasarkan nama); `save_invitation` memakai `media_url_ok` (foto harus di bucket milik pengguna) | Bagian bawah berkas (jalankan ulang `essential-schema.sql`, drop fungsi baru, `grant select on public.rsvps to authenticated`) |
-| 2 | `backend/payment-go-live.sql` | `admin-settings.sql`, `sandbox-separation.sql`, `security-mfa.sql` | Ya | Tidak; menambah kunci dikenal + pemicu penjaga hapus. **Tidak** mengisi `payment_live_since` | Bagian bawah berkas |
-| 3 | `backend/reserved-slugs.sql` | `invitation-schema.sql` | Ya (hanya `create or replace slug_available`) | Tidak; slug yang sudah ada tidak diubah | Jalankan ulang `slug_available` dari `invitation-schema.sql` |
+| 1 | `backend/security-batch-a.sql` (langkah 1) | Kolom aditif `rsvps.edit_token_hash`/`code_set_at` + indeks; `revoke select on rsvps` lalu `grant select` kolom aman ke `authenticated`; tabel `security_config` (RLS tertutup); fungsi `guest_limits`, `_guest_rl`, `guest_rsvp_submit`, `guest_rsvp_lookup`, `guest_wish_submit`, `owner_rsvp_*`, `media_url_ok`, `admin_media_url_report`, `log_security_event`, `security_events_purge`; `submit_rsvp`/`submit_wish` lama **tetap ada** (tidak lagi menimpa RSVP berdasarkan nama); `save_invitation` dipatch memakai `media_url_ok` (gagal keras bila pola tidak ditemukan) | `essential-schema.sql`, `security-schema.sql` (`rl_hit`) — blok prasyarat menghentikan berkas bila tidak ada | Kompatibel: vanilla tetap memakai `submit_rsvp`/`submit_wish` (anon tetap boleh, diverifikasi). Foto di editor vanilla kini harus berada di bucket milik pengguna (aturan sama dengan Next). Tidak ada data dihapus. | jalankan ulang `essential-schema.sql`, drop fungsi baru, `grant select on public.rsvps to authenticated`, drop `security_config`. Data RSVP/ucapan tetap. |
+| 2 | `backend/payment-go-live.sql` | `payment_live_since` jadi kunci dikenal; pemicu penjaga tulis/hapus (hanya super admin aal2 atau role postgres); `admin_payment_go_live()`, `admin_payment_live_status()`; ekspor/impor konfigurasi tanpa kunci ini. **Tidak mengisi** `payment_live_since` → pembayaran tetap sandbox. | `admin-settings.sql`, `sandbox-separation.sql`, `security-mfa.sql` | Tidak ada | drop pemicu/fungsi baru, jalankan ulang `admin-settings.sql` |
+| 3 | `backend/reserved-slugs.sql` | Hanya `create or replace slug_available` dengan daftar rute tercadang (termasuk `preview`, `editor-3d`, `legacy-admin`, `legacy-editor`) | `invitation-schema.sql` | Tidak ada; slug yang sudah ada tidak diubah | jalankan ulang `slug_available` dari `invitation-schema.sql` |
 
-Ketiganya sudah lulus di Supabase staging (staging #46) dan di CI `security-batch-a` (dalam transaksi ROLLBACK).
-**Jangan** menjalankan `security-batch-a-step2.sql` sebelum Next stabil di production (step 2 mencabut RPC lama `submit_rsvp`/`submit_wish` yang masih dipakai situs vanilla cadangan).
+**Tidak dijalankan:** `security-batch-a-step2.sql` (sampai situs vanilla tidak dipakai lagi).
+Verifikasi otomatis sesudahnya (hanya baca): fungsi baru ada; `save_invitation` memakai `media_url_ok`; `edit_token_hash` tidak terbaca `authenticated`; `submit_rsvp` vanilla masih bisa dipanggil anon; `payment_live_since` dikenal tapi **tidak diset**; `slug_available` mencadangkan `editor-3d`.
 
-### 3.3 Edge Function `guest-submit` — WAJIB sebelum cutover
-Mesin undangan di Next mengirim RSVP/ucapan lewat Edge Function **`guest-submit`** (situs vanilla saat ini masih memakai RPC lama `submit_rsvp`/`submit_wish`). Tanpa langkah ini RSVP & ucapan **gagal** setelah cutover.
-1. `supabase secrets set RATE_LIMIT_SALT=<acak ≥32 karakter>` (bila belum ada) — project production.
-2. `supabase functions deploy guest-submit --project-ref ixzmogwaaajkyltcnwaf`.
-3. `ALLOWED_ORIGINS` (secret bersama semua fungsi): `https://nusamora.com,https://www.nusamora.com,https://<domain-sementara>` — **domain production di urutan pertama** (dipakai sebagai URL "finish" Midtrans bila origin tidak cocok). Hapus domain sementara setelah cutover.
-4. Fungsi lain (`midtrans-checkout`, `midtrans-sync`, `midtrans-webhook`) tidak diubah oleh rebuild; cukup pastikan `ALLOWED_ORIGINS` di atas.
-5. Opsional (A3): `insert into public.security_config(key, value) values ('storage_public_base', '"https://ixzmogwaaajkyltcnwaf.supabase.co"') on conflict (key) do update set value = excluded.value;`
+## 4. Edge Function `guest-submit`
 
-## 4. Supabase Auth — URL 👤 (Dashboard → Authentication → URL Configuration)
+Workflow `phase=functions` (setelah `migrate`; menolak berjalan bila `guest_rsvp_submit` belum ada):
+1. `RATE_LIMIT_SALT` dibuat acak **hanya bila belum ada** (bila daftar secrets tidak terbaca, workflow berhenti agar salt lama tidak tertimpa). Tidak pernah dicetak.
+2. `ALLOWED_ORIGINS` = input (default `https://nusamora.com,https://www.nusamora.com`); origin pertama wajib `https://nusamora.com` (juga dipakai sebagai URL "finish" Midtrans).
+3. `supabase functions deploy guest-submit --no-verify-jwt` (sesuai `supabase/config.toml`). **Fungsi pembayaran tidak di-deploy ulang; `MIDTRANS_*` tidak disentuh.**
+4. Uji otomatis: preflight CORS dari `https://nusamora.com` harus mendapat `access-control-allow-origin`, dari `https://evil.example` tidak; POST ke slug yang tidak ada harus menjawab JSON galat terkendali (bukan 5xx) — **tidak menulis data**.
+5. RSVP/ucapan yang benar-benar tersimpan dan tampil di dashboard diuji di smoke test (bagian 8), karena butuh undangan aktif.
 
-Aplikasi memakai satu callback: **`/api/auth/callback`** (PKCE `code` → sesi cookie → `?next=` yang dibersihkan). Pemakai:
-- Konfirmasi email registrasi: `emailRedirectTo = <origin>/api/auth/callback?next=/dashboard`
-- Lupa sandi: `redirectTo = <origin>/api/auth/callback?next=/atur-password` (en: `/en/reset-password`)
-- Login email+sandi tidak memakai redirect.
+Catatan: `ALLOWED_ORIGINS` adalah secret bersama semua fungsi (termasuk `midtrans-checkout`). Nilai lama tidak bisa dibaca; bila memuat origin lain yang masih dipakai, tambahkan di input.
+
+## 5. Supabase Auth
+
+Workflow `phase=auth` (Management API; CAPTCHA **tidak diubah**):
 
 | Setelan | Nilai |
 |---|---|
-| Site URL | saat uji: `https://<domain-sementara>`; saat cutover: `https://nusamora.com` |
-| Redirect URLs (tambahkan) | `https://<domain-sementara>/api/auth/callback**` (hapus setelah cutover) · `https://nusamora.com/api/auth/callback**` · `https://www.nusamora.com/api/auth/callback**` (hanya bila `www` dipakai; lebih baik `www` dialihkan ke apex) |
-| Email templates | Pastikan template "Confirm signup" dan "Reset password" memakai `{{ .ConfirmationURL }}` (bawaan), bukan URL statis ke `/masuk` vanilla. |
-| Bot and Abuse Protection (CAPTCHA) | **Harus MATI saat cutover** (site key belum diisi). Dinyalakan di bagian 6. |
-| Rate limits | Biarkan setelan yang sudah diuji (per-IP; kini IP pengguna karena auth berjalan dari browser). |
+| Site URL | `https://nusamora.com` |
+| Redirect URLs | `https://nusamora.com/api/auth/callback**` (+ `https://www.nusamora.com/api/auth/callback**` bila input `include_www`); entri lama selain localhost/127.0.0.1/hostingersite dipertahankan |
 
-`/masuk`, `/daftar`, `/akun` lama otomatis dialihkan ke `/login`, `/register`, `/dashboard`.
+**Kenapa `**`, bukan `https://nusamora.com/api/auth/callback` persis:** kode mengirim `emailRedirectTo`/`redirectTo` = `/api/auth/callback?next=/dashboard` dan `…?next=/atur-password`. Supabase Auth mencocokkan URL lengkap (termasuk query) secara glob; tanpa wildcard, tautan email jatuh ke Site URL (`https://nusamora.com/?code=…`) sehingga konfirmasi/reset sandi tidak selesai. Pola dibatasi pada path callback.
 
-## 5. Checklist smoke test (domain sementara, lalu ulang inti setelah cutover)
+Dicek workflow: `captcha aktif` harus `false` (bila `true`, workflow memberi peringatan — matikan manual di Dashboard → Authentication → Bot and Abuse Protection, karena Turnstile site key masih kosong); template konfirmasi & reset tidak memuat `localhost`/`hostingersite` dan memakai `{{ .ConfirmationURL }}`. 👤 Perbaikan template (bila perlu) di Dashboard → Authentication → Email Templates.
 
-Tanpa transaksi uang sungguhan. Midtrans tetap **sandbox** (`MIDTRANS_IS_PRODUCTION` tidak diubah, `payment_live_since` tidak diisi). Pakai akun uji milik pemilik.
+`www`: repo tidak memakai `www.nusamora.com`. Disarankan `www` dialihkan ke apex di hPanel; aktifkan `include_www` hanya bila `www` melayani aplikasi langsung.
 
-**Umum**
-- [ ] `/api/health` 200; `/`, `/paket`, `/template`, `/artikel`, satu artikel, `/en` tampil; `/sitemap.xml`, `/robots.txt` memakai domain benar.
-- [ ] Header respons: `Content-Security-Policy-Report-Only` ada, HSTS ada, tidak ada `x-powered-by`.
+## 6. Konfigurasi Hostinger 👤
 
-**Pelanggan**
-- [ ] Registrasi email baru → email konfirmasi → tautan membuka `/api/auth/callback` → mendarat di `/dashboard` **di domain yang sama** (bukan localhost).
-- [ ] Logout → login → `/dashboard`. Lupa sandi → email → `/atur-password` → sandi baru → login dengan sandi baru.
-- [ ] `/login` dengan sandi salah 1x → pesan generik.
-- [ ] `/dashboard/akun`: ubah nama + WhatsApp; ganti sandi.
-- [ ] Buat undangan Essential (`/buat`) → editor: isi data, unggah foto sampul + galeri (WebP), hapus satu foto → **Pratinjau** (ponsel/desktop) menampilkan draft.
-- [ ] Buat undangan Signature → editor → **Pengaturan 3D lanjutan** (`/editor-3d`) terbuka tanpa diminta login lagi; ubah scene, simpan; kembali → **Pratinjau** membuka build 3D.
-- [ ] Luxe (bila ada data uji): editor 3D lanjutan bagian venue/live.
-- [ ] 14 template 3D tampil: `/assets-signature/invite/<tema>/?demo=1` untuk `minang-royal, keraton-jawa, betawi-heritage, dusk-flower-garden, golden-hour-estate, chinese-imperial, korean-royal, bali-royal, sundanese-royal, bugis-makassar-royal, malay-royal, football-champions, hut-ri-17-agustus, corporate-anniversary-25`; galeri `/template` menautkan demo yang sama.
-- [ ] Venue Live: `/live/` + venue baru *Demon Hunter* & *Halloween* (dari admin/demo).
-- [ ] `/dashboard/tamu`: tambah tamu, salin tautan pribadi, buka di jendela privat → nama tamu tampil di sampul, status menjadi "Dibuka"; tombol WhatsApp membuka wa.me.
-- [ ] Undangan **aktif yang sudah ada** di production (`/<slug>` beberapa pelanggan): tampil seperti di situs vanilla, musik/peta/galeri jalan.
-- [ ] RSVP + ucapan di undangan aktif milik pemilik (jendela privat) → masuk ke `/dashboard/tamu` tab RSVP/Ucapan; sembunyikan ucapan; unduh CSV.
-- [ ] Checkout sandbox: dari editor → halaman Midtrans **sandbox** (`app.sandbox.midtrans.com`) → batalkan / bayar dengan simulator sandbox saja → `/pembayaran?order_id=…` menampilkan status dari DB; invoice tampil di dashboard (sandbox).
+| Field | Nilai |
+|---|---|
+| Jenis | Websites → Add website → **Node.js Apps** → import dari GitHub |
+| Repository / branch | `diahputrilestari/nusamora-project` / `rebuild/app` (repo **utuh**; build gagal sengaja bila `../assets` tidak ada) |
+| Root directory | `next` |
+| Node.js | 22.x |
+| Build / start | `npm run build` / `npm run start` (atau otomatis untuk Next.js) |
+| Port / HOSTNAME | dari Hostinger / jangan diisi |
+| Domain | `nusamora.com` (bagian 7) |
+| SSL | SSL gratis hPanel aktif + Force HTTPS |
+
+Environment variables (nama dari kode; diisi **sebelum** build pertama):
+
+| Nama | Nilai |
+|---|---|
+| `APP_ENV` | `production` |
+| `NEXT_PUBLIC_SITE_URL` | `https://nusamora.com` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://ixzmogwaaajkyltcnwaf.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable key production (`sb_publishable_…`) |
+| `CSP_MODE` | `report-only` |
+| `SUPABASE_PRODUCTION_REF` | `ixzmogwaaajkyltcnwaf` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | kosong |
+
+Jangan isi service role key, `sb_secret_…`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `RATE_LIMIT_SALT`, `LEGACY_ASSETS_ROOT`.
+Log build yang benar memuat `[sync-legacy-assets] assets, assets-signature, live disalin ke public/; config.js dibuat (URL dari env).` dan `Aset standalone disalin.`
+
+## 7. Prosedur cutover domain utama 👤
+
+Urutan: **preflight → backup → migrate → functions → auth → Hostinger → smoke test → verify.** Langkah DB dulu agar RSVP dan callback sudah benar saat domain pindah.
+
+1. **Amankan vanilla (rollback):** hPanel → website `nusamora.com` saat ini → unduh arsip `public_html` (File Manager → Compress, atau Backups). Catat cara deploy vanilla saat ini (Git deploy `landing-page` atau unggah manual) dan setelan DNS/SSL. **Jangan menghapus** website/berkas vanilla.
+2. Buat aplikasi Node.js (bagian 6) untuk domain `nusamora.com`. Bila hPanel meminta domain dilepas dari website statis lebih dulu, lakukan **tanpa menghapus** berkasnya; lebih aman pindahkan website statis ke subdomain cadangan (mis. `lama.nusamora.com`) agar rollback cukup dengan menukar domain kembali.
+3. Tunggu build + start sukses (log build bagian 6; `https://nusamora.com/api/health` → 200).
+4. Pastikan SSL aktif dan `http://` dialihkan ke `https://`.
+5. Langsung jalankan smoke test (bagian 8). Catat waktu cutover.
+6. Jalankan workflow `phase=verify` (ringkasan hanya-baca + uji CORS ulang).
+
+## 8. Checklist smoke test production
+
+Uji operasi sungguhan, bukan sekadar status HTTP. Tanpa uang sungguhan; Midtrans tetap **sandbox**.
+
+**Autentikasi**
+- [ ] Register email baru → email konfirmasi tiba; tautannya berdomain `nusamora.com` (bukan localhost) → mendarat di `/dashboard` dalam keadaan masuk.
+- [ ] Logout → login → `/dashboard`. Sandi salah → pesan generik.
+- [ ] Lupa sandi → email → tautan `nusamora.com/api/auth/callback…` → `/atur-password` → sandi baru → login dengan sandi baru berhasil, sandi lama gagal.
+- [ ] `/masuk`, `/daftar`, `/akun` lama dialihkan ke rute baru.
+
+**Undangan**
+- [ ] Essential: `/buat` → editor (isi data, foto) → status "tersimpan" → **Pratinjau** menampilkan isi yang baru disimpan.
+- [ ] Signature: buat → **Pengaturan 3D lanjutan** (`/editor-3d`) terbuka tanpa login ulang → ubah scene → simpan → muat ulang: nilai tetap → Pratinjau membuka build 3D tema.
+- [ ] Luxe: buat → editor 3D lanjutan bagian venue → simpan; venue live `/live/` (termasuk Demon Hunter & Halloween) tampil.
+- [ ] 14 template 3D: `https://nusamora.com/assets-signature/invite/<tema>/?demo=1` → animasi 3D tampil, tidak blank: `minang-royal, keraton-jawa, betawi-heritage, dusk-flower-garden, golden-hour-estate, chinese-imperial, korean-royal, bali-royal, sundanese-royal, bugis-makassar-royal, malay-royal, football-champions, hut-ri-17-agustus, corporate-anniversary-25`.
+- [ ] Halaman publik: undangan uji aktif (lihat Pembayaran) → `/<slug>` tampil dengan tema; `/slug-tidak-ada` → 404; `/en/<slug>` tampil.
+
+**Tamu**
+- [ ] Di undangan aktif (jendela privat): kirim RSVP + ucapan → pesan sukses.
+- [ ] Data tersimpan: `/dashboard/tamu` tab RSVP & Ucapan menampilkannya (opsional SQL hanya-baca: `select count(*) from public.rsvps where invitation_id = '<id>';`).
+- [ ] Tambah tamu → salin tautan pribadi → buka di jendela privat → nama tamu di sampul, status "Dibuka".
+- [ ] Unduh CSV RSVP (terbuka benar di spreadsheet); sembunyikan ucapan → hilang dari halaman undangan.
 
 **Admin**
-- [ ] `/admin` tanpa login → `/login?next=/admin`; akun pelanggan → 404.
-- [ ] Akun admin → `/admin` → (bila MFA diwajibkan) `/admin-keamanan` → verifikasi TOTP → panel admin; data modul tampil.
-- [ ] Admin dengan peran terbatas: modul di luar izinnya tidak tampil/ditolak.
-- [ ] Laporan transaksi/invoice admin: transaksi sandbox tercatat sebagai sandbox, pendapatan live 0.
-- [ ] Logout dari aplikasi Next juga mengakhiri sesi di panel admin (muat ulang `/admin` → login).
+- [ ] `/admin` tanpa login → halaman login; akun pelanggan → 404.
+- [ ] Admin → (MFA wajib) `/admin-keamanan` → TOTP → panel admin, data modul tampil.
+- [ ] Admin berperan terbatas tidak bisa membuka modul di luar izinnya.
+- [ ] Logout dari aplikasi → `/admin` meminta login lagi.
 
-**Notifikasi**
-- [ ] Email Auth (konfirmasi, reset) terkirim dari pengirim yang benar.
-- [ ] Notifikasi WhatsApp/email transaksi (`notify-dispatch`) — sama dengan perilaku vanilla; jalur tidak diubah oleh rebuild.
+**Pembayaran (sandbox)**
+- [ ] Editor → bayar → diarahkan ke `app.sandbox.midtrans.com` (bukan `app.midtrans.com`). Batalkan, atau selesaikan dengan **simulator sandbox** untuk mengaktifkan undangan uji.
+- [ ] `/pembayaran?order_id=…` menampilkan status dari DB; invoice muncul di dashboard; laporan admin mencatatnya sebagai **sandbox**, pendapatan live tetap 0.
 
-## 6. Langkah deploy
+**Media**
+- [ ] Unggah foto sampul + galeri → foto muncul; hapus satu foto.
+- [ ] Foto tampil di pratinjau draft dan halaman publik undangan aktif (URL `…supabase.co/storage/v1/object/public/invitation-media/<uid>/…`).
 
-1. 👤 Backup + SQL (bagian 3.1–3.2) + `guest-submit`/secrets (3.3). Situs vanilla tetap melayani; SQL langkah 1 kompatibel mundur.
-2. 👤 Buat aplikasi Node.js di domain sementara (bagian 1) + env (bagian 2, `NEXT_PUBLIC_SITE_URL=https://<domain-sementara>`). Tunggu build selesai; periksa log build berisi `[sync-legacy-assets] … URL dari env`.
-3. 👤 Supabase Auth: tambahkan redirect domain sementara (bagian 4).
-4. Smoke test bagian 5 di domain sementara. Catat kegagalan; jangan lanjut bila ada pemblokir (login, RSVP, pratinjau, admin).
-5. 👤 Cutover: ubah `NEXT_PUBLIC_SITE_URL=https://nusamora.com` → build ulang; Supabase Auth Site URL = `https://nusamora.com`; di hPanel pindahkan domain `nusamora.com` (dan `www`) dari situs statis vanilla ke aplikasi Node.js; pastikan SSL aktif.
-6. Ulangi inti smoke test di `https://nusamora.com` (login, undangan aktif, RSVP, admin, checkout sandbox sampai Midtrans lalu batal).
-7. Pantau 24–48 jam: log Node Hostinger, laporan CSP (`/api/csp-report` di log), log Edge Function `guest-submit`/`midtrans-*`.
-8. Setelah stabil (👤, masing-masing persetujuan terpisah):
-   - Turnstile production: widget Cloudflare untuk `nusamora.com` → secret di Supabase (Bot and Abuse Protection, provider Turnstile) **dan** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + build ulang, berdekatan waktunya. Uji login/daftar/lupa sandi.
-   - `CSP_MODE=enforce` + build ulang, setelah laporan CSP bersih.
-   - `security-batch-a-step2.sql` (situs vanilla sudah tidak melayani).
-   - Midtrans production sesuai prosedur `payment_live_since` (`admin_payment_go_live()` oleh super admin aal2) — terpisah, setelah konfigurasi & laporan pendapatan diverifikasi.
+**Teknis**
+- [ ] Header: `Content-Security-Policy-Report-Only`, `Strict-Transport-Security`, tanpa `x-powered-by`. `/sitemap.xml` & `/robots.txt` memakai `https://nusamora.com`.
 
-## 7. Rollback
+## 9. Prosedur rollback
 
-| Situasi | Tindakan |
+1. Masalah kritis → 👤 hPanel: kembalikan domain `nusamora.com` ke website statis vanilla (atau aktifkan kembali dari arsip/Git `landing-page`). Site URL Supabase tetap `https://nusamora.com` (berlaku untuk keduanya).
+2. **Jangan rollback SQL otomatis.** Ketiga SQL kompatibel dengan vanilla (`submit_rsvp`/`submit_wish` tetap dapat dipanggil anon — diverifikasi). RSVP/ucapan yang masuk lewat Next ada di tabel yang sama dan tetap terbaca vanilla.
+3. Redirect URL `…/api/auth/callback**` boleh tetap ada (tidak mengganggu vanilla).
+4. Restore backup hanya bila kerusakan data terverifikasi: `ops/backup/restore-db.sh` (penjaga production: wajib `ALLOW_PRODUCTION_RESTORE=ya-pulihkan-production`).
+5. Catat waktu, gejala, log Node Hostinger, log Edge Function, langkah pemulihan.
+
+## 10. Risiko yang masih tersisa
+
+| Risiko | Mitigasi |
 |---|---|
-| Masalah di domain sementara | Tidak ada dampak ke pengguna; perbaiki lalu build ulang. |
-| Masalah setelah cutover | 👤 hPanel: kembalikan domain `nusamora.com` ke situs statis vanilla (file `landing-page` masih ada). Supabase Auth Site URL kembali ke `https://nusamora.com` (sama). Tidak perlu rollback SQL: langkah 1 kompatibel mundur, vanilla tetap memakai `submit_rsvp`/`submit_wish`. |
-| Masalah karena SQL | Jalankan blok ROLLBACK di bawah masing-masing berkas (bagian 3.2) — data RSVP/ucapan/invoice tidak hilang. Restore backup hanya bila data rusak. |
-| Build gagal di Hostinger | Situs vanilla tidak terdampak (domain belum dipindah). Lihat log: biasanya root bukan `next`, repo tidak utuh, atau env kosong. |
+| Objek DB yang dipakai Next mungkin belum ada di production (production belum pernah dicek dari sesi ini) | Preflight `RPC lengkap / tabel lengkap`; berhenti bila ada yang hilang |
+| Callback di balik proxy Hostinger baru diperbaiki (Location relatif); belum teruji di Hostinger nyata | Smoke test registrasi + lupa sandi; rollback domain bila gagal |
+| Jembatan sesi ke panel admin & editor 3D vanilla belum diuji dengan akun admin sungguhan | Smoke test admin + MFA |
+| Perilaku hPanel saat memindahkan domain dari website statis ke Node.js app tidak bisa saya verifikasi | Backup berkas vanilla dulu; pertahankan website statis (subdomain cadangan) |
+| `ALLOWED_ORIGINS` menimpa nilai lama (tidak terbaca) | Input workflow; tambahkan origin lama bila diketahui |
+| Plan Free: tanpa backup harian, tanpa lockout per akun, tanpa cek sandi bocor, jeda 7 hari tidak aktif | Backup manual/terjadwal; keputusan upgrade pemilik |
+| Halaman vanilla (3D, live, admin, editor 3D) memakai CSP `'unsafe-inline'`; CSP aplikasi masih report-only | Sama dengan situs saat ini; enforce setelah laporan bersih |
+| CAPTCHA belum aktif | Turnstile setelah stabil |
+| Belum di Next: tiket bantuan, invoice PDF, afiliasi | Disepakati non-blocking |
 
-Catatan: RSVP/ucapan yang masuk lewat Next selama cutover tersimpan di tabel yang sama (`rsvps`, `wishes`) dan tetap terbaca dari vanilla setelah rollback.
+## 11. Batas pasca-cutover (persetujuan terpisah)
 
-## 8. Tinjauan keamanan terfokus
+Turnstile production · `CSP_MODE=enforce` · `security-batch-a-step2.sql` · Midtrans production (`payment_live_since`).
 
-| # | Area | Temuan | Status |
-|---|---|---|---|
-| B1 | Redirect Auth | Callback mengalihkan ke `url.origin`; di standalone di balik proxy, origin bisa host internal (localhost) → tautan konfirmasi/reset mendarat di alamat salah. | **Diperbaiki** (Location relatif), commit `872bd2c6`. Diverifikasi di smoke test (registrasi & lupa sandi). |
-| B2 | RSVP/ucapan | Next memakai `guest-submit` (batas laju server, kode edit ber-hash); butuh SQL batch A + deploy fungsi. | **Pemblokir pemilik** (bagian 3.3). |
-| B3 | Kode production tertinggal | `landing-page` punya 4 commit baru yang belum di `rebuild/app`. | **Diperbaiki** (merge `556b61a1`). Setiap commit baru ke `landing-page` sebelum cutover harus di-merge lagi. |
-| — | Editor 3D vanilla | Wajib login di server; kepemilikan + validasi konten/foto di `save_invitation` (RLS, `media_url_ok`). CSP halaman vanilla `'unsafe-inline'` (sama dengan situs saat ini). | Risiko diterima |
-| — | Panel admin | HTML hanya untuk admin terdaftar (server); izin per modul + MFA aal2 di DB (CI `admin*`, staging verify MFA 51/51). Sesi satu sumber (cookie) sehingga tidak ada refresh token ganda. | OK; verifikasi MFA di smoke test |
-| — | CSP | Aplikasi: nonce + `strict-dynamic`; mode report-only dulu. | OK |
-| — | Turnstile | Kode siap; production mati sampai bagian 6. CAPTCHA Supabase harus mati saat cutover. | OK (urutan) |
-| — | Rate limit | Auth per-IP memakai IP pengguna (browser); tamu lewat `guest-submit`; aksi tamu pemilik `_rl` di DB. Plan Free: tanpa lockout per akun (diterima pemilik). | Risiko diterima |
-| — | RLS / Storage | Tidak ada perubahan RLS/policy oleh rebuild; unggahan ke `invitation-media/<uid>/…` sama dengan vanilla; baca draft lewat RLS pemilik. | OK |
-| — | Webhook pembayaran | `midtrans-webhook` tidak berubah: tanda tangan SHA-512 dibandingkan waktu-konstan, nominal & status divalidasi DB; URL notifikasi tetap di Supabase (tidak terpengaruh pindah hosting). | OK |
-| — | Rahasia | Tidak ada di bundle klien (pindai CI). | OK |
+## 12. Tindakan yang hanya bisa dilakukan pemilik
 
-## 9. Tindakan yang hanya bisa dilakukan pemilik
-
-1. Backup production + cek tabrakan slug + cek prasyarat (3.1).
-2. Jalankan 3 SQL berurutan (3.2).
-3. `RATE_LIMIT_SALT`, deploy `guest-submit`, `ALLOWED_ORIGINS` (3.3).
-4. Buat aplikasi Node.js Hostinger + env + SSL (1, 2).
-5. Supabase Auth URL Configuration + cek template email + pastikan CAPTCHA mati (4).
-6. Jalankan smoke test, putuskan cutover, pindahkan domain (5, 6).
-7. Keputusan pasca-stabil: Turnstile, CSP enforce, step 2 batch A, Midtrans production (6.8).
+1. Buat environment `production` + 3 secrets (bagian 1).
+2. Jalankan workflow `production` berurutan: `preflight` → `migrate` (sudah termasuk backup + verifikasi) → `functions` → `auth`; setujui tiap run; unduh artefak backup.
+3. Backup berkas vanilla di hPanel; buat Node.js app + env + SSL; pindahkan domain.
+4. Smoke test; `verify`; rollback domain bila perlu.
+5. Cabut `PRODUCTION_SUPABASE_ACCESS_TOKEN` setelah selesai (disarankan).
