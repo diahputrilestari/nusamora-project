@@ -28,10 +28,16 @@ export default async function middleware(request: NextRequest) {
   if (!OK_PATH.test(request.nextUrl.pathname)) return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const nonce = makeNonce(), csp = buildCsp(nonce);
   const response = intl(request);
-  setRequestHeaders(response, request, { "x-nonce": nonce, [cspHeaderName()]: csp });
-  response.headers.set(cspHeaderName(), csp);
   // Menyegarkan cookie sesi Supabase pada respons yang sama (tidak memblokir bila Supabase belum dikonfigurasi).
-  return updateSession(request, response);
+  await updateSession(request, response);
+  // Cookie yang baru disegarkan juga diteruskan ke Server Components di permintaan yang sama (bukan hanya ke browser),
+  // agar getUser() di server tidak memakai token lama yang sudah kedaluwarsa.
+  const jar = new Map(request.cookies.getAll().map((c) => [c.name, c.value] as const));
+  for (const c of response.cookies.getAll()) { if (c.value) jar.set(c.name, c.value); else jar.delete(c.name); }
+  const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+  setRequestHeaders(response, request, { "x-nonce": nonce, [cspHeaderName()]: csp, ...(cookie ? { cookie } : {}) });
+  response.headers.set(cspHeaderName(), csp);
+  return response;
 }
 
 export const config = {
