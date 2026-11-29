@@ -28,3 +28,6 @@ verify_jwt = false
 
 [functions.analytics-collect]
 verify_jwt = false
+
+[functions.guest-submit]
+verify_jwt = false

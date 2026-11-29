@@ -22,6 +22,23 @@ const url = (v) => {
     const u = str(v, 600);
     return /^https:\/\//i.test(u) || /^\/(?!\/)/.test(u) ? u : '';
 };
+// A3: foto hanya dari path relatif situs sendiri atau Storage Supabase proyek ini (HTTPS, tanpa kredensial/port).
+const photoUrl = (v) => {
+    const u = str(v, 600);
+    if (!u)
+        return '';
+    if (/^\/(?!\/)/.test(u))
+        return /(^|\/)\.\.(\/|$)|[\\#]/.test(u) ? '' : u;
+    try {
+        const x = new URL(u), b = new URL(String((window.NM_CONFIG || {}).SUPABASE_URL || ''));
+        if (x.protocol !== 'https:' || x.username || x.password || x.port || x.host !== b.host || !x.pathname.startsWith('/storage/v1/object/'))
+            return '';
+        return x.href;
+    }
+    catch {
+        return '';
+    }
+};
 function loadScript(src) {
     return new Promise((res) => {
         const s = document.createElement('script');
@@ -95,7 +112,7 @@ export function applyContent(content, meta) {
         target.father = '';
         target.mother = '';
         target.instagram = /^[A-Za-z0-9._]{1,30}$/.test(ig) ? '@' + ig : '';
-        target.photo = url(ph[side]);
+        target.photo = photoUrl(ph[side]);
     };
     person('bride', str(names.a, 80), 'Mempelai Wanita');
     person('groom', str(names.b, 80), 'Mempelai Pria');
@@ -140,12 +157,12 @@ export function applyContent(content, meta) {
     w.story = Array.from({ length: slots }, (_, i) => {
         const s = chapters[i];
         return s
-            ? { year: str(s.date, 40), title: str(s.title, 80), text: str(s.text, 600), image: url(s.photo) }
+            ? { year: str(s.date, 40), title: str(s.title, 80), text: str(s.text, 600), image: photoUrl(s.photo) }
             : { year: '', title: FILLER_TITLES[i % FILLER_TITLES.length], text: '', image: '' };
     });
     // ---- photos
-    w.couplePhoto = url(ph.cover);
-    w.gallery = arr(ph.gallery).map(url).filter(Boolean).slice(0, 40);
+    w.couplePhoto = photoUrl(ph.cover);
+    w.gallery = arr(ph.gallery).map(photoUrl).filter(Boolean).slice(0, 40);
     // ---- texts (empty = keep the theme's own copy)
     const welcome = str(tx.opening, 300) || str(c.welcome, 300);
     if (welcome)

@@ -1,0 +1,67 @@
+name: security-batch-a
+# Uji regresi Security Batch A (A1 rate limit tamu, A2 kode edit RSVP, A3 URL foto, A4 jejak webhook, A5 SRI).
+# Semua uji berjalan terhadap Postgres SEKALI PAKAI di runner (shim Supabase) dan handler Edge sungguhan.
+# Tidak ada secret, tidak ada koneksi ke Supabase/Midtrans hosted.
+on:
+  push:
+    branches: ["security/batch-*"]
+  pull_request:
+    paths: ["backend/**", "supabase/functions/**", "assets/**", "assets-signature/**", "ops/**", "*.html", "live/**", "builder/**", ".github/workflows/security-batch-a.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Klien psql + Playwright Chromium
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+          pip install --quiet playwright
+          playwright install --with-deps chromium >/dev/null
+      - name: Skema dari database kosong (shim Supabase + rantai apply-sql.sh)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -qc "create extension if not exists pgcrypto"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f ops/tests/supabase-shim.sql
+          ops/stack/apply-sql.sh | tail -1
+      - name: Migrasi Batch A idempoten (dijalankan ulang)
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f backend/security-batch-a.sql > /dev/null
+      - name: SQL — A1/A2/A3/A4 (rl_hit, kode edit, URL foto, log keamanan)
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/security-batch-a.test.sql 2>&1 | grep -E "LULUS|GAGAL|ERROR|SEMUA"; test ${PIPESTATUS[0]} -eq 0
+      - name: Edge guest-submit terhadap Postgres sungguhan (A1/A2)
+        run: node --experimental-strip-types ops/tests/guest-submit.test.mjs
+      - name: Jejak webhook Midtrans (A4) + regresi handler pembayaran
+        run: |
+          node --experimental-strip-types ops/tests/webhook-trace.test.mjs
+          node --experimental-strip-types ops/tests/rate-limit-handlers.test.mjs
+          node --experimental-strip-types ops/tests/midtrans-sync-admin.test.mjs
+      - name: Renderer URL foto (A3) + pemeriksa SRI (A5)
+        run: |
+          node ops/tests/invite-photo-url.test.mjs
+          node ops/tests/sri-check.test.mjs
+      - name: UI RSVP + kode edit (Chromium, Postgres sungguhan)
+        run: python3 ops/tests/invite-rsvp-code.ui.test.py
+  sri:
+    # Gagal sampai `node ops/sri/sri.mjs fetch && node ops/sri/sri.mjs apply` dijalankan (lihat workflow sri-lock).
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node ops/sri/sri.mjs check

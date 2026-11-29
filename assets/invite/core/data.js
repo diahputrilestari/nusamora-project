@@ -13,6 +13,17 @@
   function str(v, n) { v = v == null ? "" : String(v).trim(); return n ? v.slice(0, n) : v; }
   function arr(v) { return Array.isArray(v) ? v : []; }
   function okUrl(u) { u = str(u); return /^https:\/\//i.test(u) || /^\/(?!\/)/.test(u) ? u : ""; }
+  /* A3: foto hanya dari path relatif situs sendiri atau Storage Supabase proyek ini (HTTPS, tanpa kredensial/port).
+     URL foto dari host lain diabaikan (tidak dimuat), sehingga konten undangan tidak bisa memicu permintaan ke host asing. */
+  function photoUrl(u) {
+    u = str(u, 600); if (!u) return "";
+    if (/^\/(?!\/)/.test(u)) return /(^|\/)\.\.(\/|$)|[\\#]/.test(u) ? "" : u;
+    try {
+      var x = new URL(u), b = new URL(BASE);
+      if (x.protocol !== "https:" || x.username || x.password || x.port || x.host !== b.host || x.pathname.indexOf("/storage/v1/object/") !== 0) return "";
+      return x.href;
+    } catch (e) { return ""; }
+  }
   function ig(h) { h = str(h).replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/\/.*$/, ""); return /^[A-Za-z0-9._]{1,30}$/.test(h) ? h : ""; }
 
   /* ---------- akses Supabase ---------- */
@@ -39,8 +50,8 @@
     var c = raw || {}, names = c.names || {}, cp = c.couple || {}, ph = c.photos || {}, ev = c.event || {}, ft = c.features || {};
     var tx = c.texts || {}, dz = c.design2d || {}, sc = c.sections || {}, gf = c.gift || {};
     var cat = meta.category || "wedding", isCouple = cat === "wedding" || cat === "engagement";
-    var bride = { nick: str(names.a, 80), full: str((cp.bride || {}).full, 120) || str(names.a, 80), parents: str((cp.bride || {}).parents, 200), ig: ig((cp.bride || {}).ig), photo: okUrl(ph.bride), sex: !isCouple && (cp.bride || {}).sex === "m" ? "m" : "f" };
-    var groom = { nick: str(names.b, 80), full: str((cp.groom || {}).full, 120) || str(names.b, 80), parents: str((cp.groom || {}).parents, 200), ig: ig((cp.groom || {}).ig), photo: okUrl(ph.groom), sex: "m" };
+    var bride = { nick: str(names.a, 80), full: str((cp.bride || {}).full, 120) || str(names.a, 80), parents: str((cp.bride || {}).parents, 200), ig: ig((cp.bride || {}).ig), photo: photoUrl(ph.bride), sex: !isCouple && (cp.bride || {}).sex === "m" ? "m" : "f" };
+    var groom = { nick: str(names.b, 80), full: str((cp.groom || {}).full, 120) || str(names.b, 80), parents: str((cp.groom || {}).parents, 200), ig: ig((cp.groom || {}).ig), photo: photoUrl(ph.groom), sex: "m" };
     var groomFirst = cp.order !== "wanita";
     var people = isCouple ? (groomFirst ? [groom, bride] : [bride, groom]) : [bride];
     var roles = isCouple ? (groomFirst ? ["Mempelai Pria", "Mempelai Wanita"] : ["Mempelai Wanita", "Mempelai Pria"]) : [""];
@@ -57,8 +68,8 @@
     function acct(a) { a = a || {}; var b = str(a.bank, 40); return { type: a.type === "ewallet" || EW.test(b) ? "ewallet" : "bank", bank: b, number: str(a.number, 40), holder: str(a.holder, 80) }; }
     var accounts = [acct(c.gift)].concat(arr(c.accounts).map(acct)).filter(function (a) { return a.number; });
 
-    var story = arr(c.story).map(function (s) { s = s || {}; return { date: str(s.date, 40), title: str(s.title, 80), text: str(s.text, 600), photo: okUrl(s.photo) }; }).filter(function (s) { return s.title || s.text; });
-    var gallery = sc.gallery === false ? [] : arr(ph.gallery).map(okUrl).filter(Boolean);
+    var story = arr(c.story).map(function (s) { s = s || {}; return { date: str(s.date, 40), title: str(s.title, 80), text: str(s.text, 600), photo: photoUrl(s.photo) }; }).filter(function (s) { return s.title || s.text; });
+    var gallery = sc.gallery === false ? [] : arr(ph.gallery).map(function (g) { return photoUrl(g); }).filter(Boolean);
     if (sc.map === false) events.forEach(function (e) { e.maps = ""; });
     var giftAddress = str(gf.address, 300) || str(c.giftAddress, 300), theme = str(dz.theme) || str(c.theme);
     var music = c.music || {};
@@ -69,7 +80,7 @@
       pair: pair, people: people, displayNames: pair.length ? pair.join(" & ") : str(meta.title),
       theme: /^[a-z0-9-]{1,40}$/.test(theme) ? theme : "",
       welcome: str(c.welcome, 1000) || str(tx.opening, 1000), quote: { text: str(tx.quote, 500) || str((c.quote || {}).text, 400), source: str(tx.quoteSource, 80) || str((c.quote || {}).source, 80) },
-      cover: okUrl(ph.cover), gallery: gallery, events: events, target: target, story: story, accounts: accounts,
+      cover: photoUrl(ph.cover), gallery: gallery, events: events, target: target, story: story, accounts: accounts,
       giftAddress: giftAddress, closing: str(tx.closing, 600) || str(c.closing, 600),
       music: { on: music.enabled !== false, src: TRACKS[music.track] || TRACKS["we-are"] },
       features: { countdown: ft.countdown !== false, rsvp: ft.rsvp !== false, wishes: ft.guestbook !== false, gift: !!ft.gift && (accounts.length > 0 || !!giftAddress), story: ft.story !== false && story.length > 0 },
@@ -134,13 +145,30 @@
 
   /* ---------- aksi tamu ---------- */
   var local = { wishes: [] };
+  /* Kiriman tamu lewat Edge Function guest-submit (rate limit server-side per IP ber-hash + perangkat + undangan).
+     Kode edit RSVP hanya di badan POST (bukan URL) dan disimpan di localStorage perangkat ini. */
+  function deviceId() {
+    try { var k = "nm:dev", v = localStorage.getItem(k); if (v && /^[A-Za-z0-9_-]{16,64}$/.test(v)) return v;
+      var b = new Uint8Array(18); crypto.getRandomValues(b); v = Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); localStorage.setItem(k, v); return v;
+    } catch (e) { return ""; }
+  }
+  function guest(body) {
+    if (!BASE || !KEY) return Promise.reject(new Error("config"));
+    body.dev = deviceId() || undefined;
+    return fetch(BASE + "/functions/v1/guest-submit", { method: "POST", headers: headers(), body: JSON.stringify(body), credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (j && typeof j === "object" && (j.ok === true || j.error)) return j; throw new Error("http_" + r.status); }); });
+  }
   function sendRsvp(vm, d) {
     if (vm.mode !== "live") return Promise.resolve({ ok: true, preview: true });
-    return rpc("submit_rsvp", { p_slug: vm.slug, p_name: d.name, p_attendance: d.attendance, p_pax: d.pax, p_note: d.note || null });
+    return guest({ action: "rsvp", slug: vm.slug, name: d.name, attendance: d.attendance, pax: d.pax, note: d.note || null, code: d.code || null });
+  }
+  function lookupRsvp(vm, code) {
+    if (vm.mode !== "live") return Promise.resolve({ ok: false, error: "kode_tidak_valid" });
+    return guest({ action: "rsvp_lookup", slug: vm.slug, code: code });
   }
   function sendWish(vm, d) {
     if (vm.mode !== "live") { var x = { id: "l" + Date.now(), name: d.name, message: d.message, attendance: d.attendance || null, created_at: new Date().toISOString() }; local.wishes.unshift(x); return Promise.resolve({ ok: true, wish: x, preview: true }); }
-    return rpc("submit_wish", { p_slug: vm.slug, p_name: d.name, p_message: d.message, p_attendance: d.attendance || null });
+    return guest({ action: "wish", slug: vm.slug, name: d.name, message: d.message, attendance: d.attendance || null });
   }
   function wishes(vm, before) {
     if (vm.mode !== "live") { var all = (vm.mode === "demo" ? (vm.demoWishes ? vm.demoWishes : vm.isCouple ? DEMO_WISHES : vm.category === "aqiqah" ? DEMO_WISHES_AQ : vm.category === "graduation" ? DEMO_WISHES_GR : vm.category === "corporate" || vm.category === "seminar" ? DEMO_WISHES_EV : DEMO_WISHES_KID) : []).concat([]); all = local.wishes.concat(all); return Promise.resolve({ total: all.length, items: all }); }
@@ -312,5 +340,5 @@
   }
 
   w.NMInvite = w.NMInvite || {};
-  w.NMInvite.data = { resolve: resolve, demo: demoFor, normalize: normalize, guestName: guestName, sendRsvp: sendRsvp, sendWish: sendWish, wishes: wishes };
+  w.NMInvite.data = { resolve: resolve, demo: demoFor, normalize: normalize, guestName: guestName, sendRsvp: sendRsvp, lookupRsvp: lookupRsvp, sendWish: sendWish, wishes: wishes };
 })(window);

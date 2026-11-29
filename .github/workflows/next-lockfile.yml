@@ -1,0 +1,17 @@
+name: next-lockfile
+# Manual: membuat next/package-lock.json dari package.json (versi sudah dipin tepat) dan mengunggahnya sebagai artifact
+# untuk direview lalu di-commit. Tidak mendorong (push) apa pun.
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: next } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --package-lock-only --no-audit --no-fund
+      - run: npm ci && node scripts/check-safe-versions.mjs && npm run audit:prod
+      - uses: actions/upload-artifact@v4
+        with: { name: next-package-lock, path: next/package-lock.json, retention-days: 14 }

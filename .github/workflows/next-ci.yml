@@ -1,7 +1,7 @@
 name: next-ci
 on:
   push:
-    branches: [migration/nextjs, security/p0, "security/p0-*", "feature/next-*"]
+    branches: [migration/nextjs, security/p0, "security/p0-*", "security/batch-*", "feature/next-*"]
     paths: ["next/**", ".github/workflows/next-ci.yml"]
   pull_request:
     paths: ["next/**"]
@@ -18,8 +18,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install
+      - name: Lockfile wajib (build harus reproducible)
+        run: |
+          test -f package-lock.json || { echo "::error::next/package-lock.json belum ada. Jalankan workflow 'next-lockfile' atau 'npm install --package-lock-only' lalu commit."; exit 1; }
+      - run: npm ci
       - run: npm ls next react react-dom next-intl tailwindcss @tailwindcss/postcss @supabase/ssr typescript @playwright/test --depth=0
+      - name: Versi Next/React terpasang tidak di bawah batas aman (CVE-2025-55182 dkk.)
+        run: node scripts/check-safe-versions.mjs
+      - name: npm audit (dependensi produksi, high ke atas)
+        run: npm run audit:prod
       - run: npm run check:messages
       - run: npm run typecheck
       - run: npm run build

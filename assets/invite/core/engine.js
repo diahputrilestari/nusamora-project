@@ -196,7 +196,10 @@
       }).join("") + "</fieldset>" +
       '<div class="fl pax" id="pax-w"><span id="pax-l">Jumlah tamu</span><div class="step" role="group" aria-labelledby="pax-l"><button type="button" data-st="-1" aria-label="Kurangi">&minus;</button><output id="pax" aria-live="polite">1</output><button type="button" data-st="1" aria-label="Tambah">+</button></div></div>' +
       '<label class="fl"><span>Catatan <small>(opsional)</small></span><textarea name="note" rows="2" maxlength="300" placeholder="Mis. datang bersama keluarga"></textarea></label>' +
-      '<p class="err" id="rsvp-e" role="alert"></p><button class="btn full" type="submit">' + I.check + "<span>Kirim Konfirmasi</span></button></form></div></div></section>";
+      '<p class="err" id="rsvp-e" role="alert"></p><button class="btn full" type="submit">' + I.check + "<span>Kirim Konfirmasi</span></button>" +
+      '<p class="fine rk"><button type="button" class="lnk" id="rsvp-k" aria-expanded="false" aria-controls="rsvp-kw">Sudah pernah konfirmasi? Masukkan kode edit</button></p>' +
+      '<div class="rkw" id="rsvp-kw" hidden><label class="fl"><span>Kode edit</span><input id="rsvp-kc" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>' +
+      '<button type="button" class="btn ghost sm" id="rsvp-kb">Buka jawaban saya</button><p class="fine">Kode didapat saat pertama kali konfirmasi. Kehilangan kode? Minta pemilik acara membuatkan kode baru.</p></div></form></div></div></section>';
   }
 
   function gift(vm) {
@@ -277,8 +280,12 @@
     lb.addEventListener("touchend", function (e) { var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 45) show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
   }
 
-  var ERRS = { nama_wajib: "Nama wajib diisi.", isi_wajib: "Nama dan ucapan wajib diisi.", duplikat: "Ucapan yang sama sudah terkirim.", terlalu_cepat: "Tunggu sebentar sebelum mengirim lagi.", fitur_nonaktif: "Fitur ini dinonaktifkan oleh pemilik undangan.", tidak_tersedia: "Undangan sudah tidak aktif.", batas_tercapai: "Batas data untuk undangan ini telah tercapai." };
-  function errMsg(e) { var m = (e && (e.error || e.message)) || ""; return ERRS[m] || (/fetch|network|Failed/i.test(m) ? "Tidak bisa terhubung. Periksa koneksi internet Anda." : "Terjadi kendala. Coba lagi."); }
+  var ERRS = { nama_wajib: "Nama wajib diisi.", isi_wajib: "Nama dan ucapan wajib diisi.", duplikat: "Ucapan yang sama sudah terkirim.", terlalu_cepat: "Tunggu sebentar sebelum mengirim lagi.", fitur_nonaktif: "Fitur ini dinonaktifkan oleh pemilik undangan.", tidak_tersedia: "Undangan sudah tidak aktif.", batas_tercapai: "Batas data untuk undangan ini telah tercapai.",
+    nama_sudah_dipakai: "Nama ini sudah mengirim konfirmasi. Untuk mengubahnya, masukkan kode edit Anda di bawah. Bila Anda tamu yang berbeda, tulis nama lengkap Anda.",
+    kode_tidak_valid: "Kode edit tidak cocok. Periksa kembali, atau minta pemilik acara membuatkan kode baru.",
+    kehadiran_tidak_valid: "Pilih konfirmasi kehadiran.", terlalu_panjang: "Isian terlalu panjang. Persingkat lalu kirim lagi.",
+    sedang_sibuk: "Banyak tamu sedang mengirim konfirmasi. Coba lagi dalam satu menit.", terlalu_banyak_permintaan: "Terlalu banyak kiriman dari jaringan ini. Coba lagi beberapa saat lagi." };
+  function errMsg(e) { var m = (e && (e.error || e.message)) || ""; if (m === "terlalu_banyak_permintaan" && e.message) return String(e.message).slice(0, 160); return ERRS[m] || (/fetch|network|Failed/i.test(m) ? "Tidak bisa terhubung. Periksa koneksi internet Anda." : "Terjadi kendala. Coba lagi."); }
 
   var rsvpForm = "";
   function bindRsvp(vm, again, init) {
@@ -291,7 +298,12 @@
     wrap.addEventListener("click", function (e) { var b = e.target.closest("[data-st]"); if (!b) return; pax = Math.max(1, Math.min(10, pax + +b.getAttribute("data-st"))); out.textContent = pax; out.classList.remove("tick"); void out.offsetWidth; out.classList.add("tick"); });
     function done(r, name) {
       var lbl = { hadir: "Terima kasih, kami menantikan kehadiran Anda", tidak: "Terima kasih atas konfirmasinya", ragu: "Terima kasih, kabari kami bila sudah pasti" }[r.attendance] || "Terima kasih";
-      $("#rsvp-box").innerHTML = '<div class="ok-box"><span class="ok-ic">' + I.check + "</span><h3>" + esc(lbl) + "</h3><p>" + esc(name) + (r.attendance === "tidak" ? " &middot; tidak hadir" : r.attendance === "ragu" ? " &middot; masih ragu" : " &middot; " + r.pax + " orang") + "</p>" + (vm.mode !== "live" ? '<p class="fine">Mode ' + (vm.mode === "demo" ? "demo" : "pratinjau") + ": jawaban tidak disimpan.</p>" : "") + '<button type="button" class="btn ghost sm" id="rsvp-re">Ubah jawaban</button></div>';
+      /* kode edit: ditampilkan agar tamu bisa mengubah jawaban dari perangkat lain; tidak pernah dimasukkan ke URL */
+      var codeHtml = vm.mode !== "live" ? "" : r.code
+        ? '<div class="rcode"><p class="fine">Kode edit Anda. Simpan untuk mengubah jawaban dari perangkat lain, dan jangan bagikan ke orang lain.</p><code id="rsvp-code">' + esc(r.code) + '</code><button type="button" class="btn ghost sm" id="rsvp-cp"><span class="lb">Salin kode</span></button></div>'
+        : '<p class="fine">Untuk mengubah jawaban, gunakan kode edit Anda atau hubungi pemilik acara.</p>';
+      $("#rsvp-box").innerHTML = '<div class="ok-box"><span class="ok-ic">' + I.check + "</span><h3>" + esc(lbl) + "</h3><p>" + esc(name) + (r.attendance === "tidak" ? " &middot; tidak hadir" : r.attendance === "ragu" ? " &middot; masih ragu" : " &middot; " + r.pax + " orang") + "</p>" + codeHtml + (vm.mode !== "live" ? '<p class="fine">Mode ' + (vm.mode === "demo" ? "demo" : "pratinjau") + ": jawaban tidak disimpan.</p>" : "") + '<button type="button" class="btn ghost sm" id="rsvp-re">Ubah jawaban</button></div>';
+      var cp = $("#rsvp-cp"); if (cp) cp.onclick = function () { copy(r.code, cp); };
       $("#rsvp-re").onclick = function () {
         $("#rsvp-box").innerHTML = rsvpForm; bindRsvp(vm, true, r);
         var nf = $("#rsvp-f"); nf.name.value = name; if (r.note) nf.note.value = r.note; var r0 = nf.querySelector('input[name=attendance][value="' + r.attendance + '"]'); if (r0) r0.checked = true;
@@ -299,14 +311,32 @@
       };
     }
     var saved = vm.mode === "live" && !again ? store(key) : null; if (saved && saved.attendance) { done(saved, saved.name); return; }
+    var kBtn = $("#rsvp-k"), kWrap = $("#rsvp-kw"), kIn = $("#rsvp-kc");
+    function showCode() { kWrap.hidden = false; kBtn.setAttribute("aria-expanded", "true"); }
+    if (kBtn) {
+      kBtn.onclick = function () { if (kWrap.hidden) { showCode(); kIn.focus(); } else { kWrap.hidden = true; kBtn.setAttribute("aria-expanded", "false"); } };
+      $("#rsvp-kb").onclick = function () {
+        var er = $("#rsvp-e"), c = kIn.value.trim(), kb = $("#rsvp-kb"); er.textContent = "";
+        if (!c) { er.textContent = ERRS.kode_tidak_valid; kIn.focus(); return; }
+        kb.disabled = true;
+        D.lookupRsvp(vm, c).then(function (r) {
+          kb.disabled = false;
+          if (!r || r.ok === false || !r.rsvp) { er.textContent = errMsg(r); return; }
+          var res = { attendance: r.rsvp.attendance, pax: r.rsvp.pax, name: r.rsvp.name, note: r.rsvp.note || "", code: c.toUpperCase() };
+          store(key, res); done(res, res.name);
+        }, function (x) { kb.disabled = false; er.textContent = errMsg(x); });
+      };
+    }
     f.addEventListener("submit", function (e) {
       e.preventDefault(); var er = $("#rsvp-e"), name = f.name.value.trim(), att = f.attendance.value, btn = $("button[type=submit]", f);
       er.textContent = ""; if (!name) { er.textContent = ERRS.nama_wajib; f.name.focus(); return; }
+      var code = (init && init.code) || (kIn && kIn.value.trim()) || null;
       btn.disabled = true; btn.classList.add("busy");
-      D.sendRsvp(vm, { name: name, attendance: att, pax: att === "tidak" ? 0 : pax, note: f.note.value.trim() }).then(function (r) {
+      D.sendRsvp(vm, { name: name, attendance: att, pax: att === "tidak" ? 0 : pax, note: f.note.value.trim(), code: code }).then(function (r) {
         btn.disabled = false; btn.classList.remove("busy");
-        if (!r || r.ok === false) { er.textContent = errMsg(r); return; }
-        var res = { attendance: att, pax: att === "tidak" ? 0 : pax, name: name, note: f.note.value.trim() }; if (vm.mode === "live") store(key, res); done(res, name);
+        if (!r || r.ok === false) { er.textContent = errMsg(r); if (r && (r.error === "nama_sudah_dipakai" || r.error === "kode_tidak_valid") && kWrap) showCode(); return; }
+        var res = { attendance: att, pax: att === "tidak" ? 0 : pax, name: name, note: f.note.value.trim(), code: r.code || code || null };
+        if (vm.mode === "live") store(key, res); done(res, name);
       }, function (x) { btn.disabled = false; btn.classList.remove("busy"); er.textContent = errMsg(x); });
     });
     syncPax();

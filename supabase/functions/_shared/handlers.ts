@@ -142,15 +142,34 @@ export async function handleSync(req: Request, d: Deps): Promise<Response> {
 }
 
 /* ---------------- POST /midtrans-webhook (notifikasi server-ke-server dari Midtrans) ---------------- */
-// Pembungkus: mencatat jejak aman setiap webhook yang masuk (status balasan + hasil), tanpa signature/kunci/data kartu.
+// Pembungkus: mencatat jejak aman webhook (status balasan + hasil), tanpa signature/kunci/data kartu.
+// Security Batch A (A4): verifikasi signature di handleWebhookInner TIDAK diubah. Yang ditambahkan di sini:
+//  * badan > 64 KB ditolak 413 sebelum dibaca (notifikasi Midtrans hanya beberapa KB),
+//  * jejak untuk permintaan yang TIDAK lolos signature (400/405/413) dibatasi 10/10 menit per IP (ber-hash),
+//    sedangkan permintaan bertanda tangan sah (2xx/5xx dari jalur resmi) selalu dicatat,
+//  * isi jejak dipotong; retensi 90 hari (security_events) + batas ukuran detail di log_security_event.
+export const WEBHOOK_MAX_BODY = 65536;
+const cut = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : typeof v === "number" || typeof v === "boolean" ? v : null);
 export async function handleWebhook(req: Request, d: Deps): Promise<Response> {
-  let meta: Record<string, unknown> = { m: req.method, ua: (req.headers.get("user-agent") || "").slice(0, 60), ct: (req.headers.get("content-type") || "").slice(0, 40) };
-  try { const n = await req.clone().json(); meta = { ...meta, order: typeof n?.order_id === "string" ? n.order_id.slice(0, 40) : null, tx: n?.transaction_status ?? null, sc: n?.status_code ?? null }; } catch { /* abaikan */ }
+  const len = Number(req.headers.get("content-length") || 0);
+  if (len > WEBHOOK_MAX_BODY) {
+    const w = await rateCheck(d, "webhook-trace", clientIp(req), 10, 600);
+    if (w === null) await logSecurityEvent(d, "webhook_trace", "webhook", { m: req.method, http: 413, len });
+    return new Response(JSON.stringify({ error: "terlalu_besar" }), { status: 413, headers: { "Content-Type": "application/json" } });
+  }
+  let meta: Record<string, unknown> = { m: cut(req.method, 8), ua: cut(req.headers.get("user-agent") || "", 60), ct: cut(req.headers.get("content-type") || "", 40) };
+  try { const n = await req.clone().json(); meta = { ...meta, order: cut(n?.order_id, 40), tx: cut(n?.transaction_status, 24), sc: cut(n?.status_code, 8) }; } catch { /* abaikan */ }
   let res: Response;
   try { res = await handleWebhookInner(req, d); } catch (e) { await logSecurityEvent(d, "webhook_trace", "webhook", { ...meta, http: 500, err: "exception" }); throw e; }
-  let result: unknown = null; try { const j = await res.clone().json(); result = j?.result ?? j?.error ?? j?.status ?? null; } catch { /* abaikan */ }
-  // 401 sudah tercatat (dibatasi) sebagai webhook_bad_signature; sisanya dicatat. SEMENTARA untuk diagnosis staging: batasi/hapus sebelum produksi.
-  if (res.status !== 401) await logSecurityEvent(d, "webhook_trace", "webhook", { ...meta, http: res.status, result });
+  let result: unknown = null; try { const j = await res.clone().json(); result = cut(j?.result ?? j?.error ?? j?.status ?? null, 60); } catch { /* abaikan */ }
+  // 401 sudah tercatat (dibatasi) sebagai webhook_bad_signature.
+  if (res.status === 401) return res;
+  // 400/405 = permintaan tanpa signature yang bisa dikirim siapa saja -> jejak dibatasi agar log tidak dibanjiri.
+  if (res.status === 400 || res.status === 405) {
+    const w = await rateCheck(d, "webhook-trace", clientIp(req), 10, 600);
+    if (w !== null) return res;
+  }
+  await logSecurityEvent(d, "webhook_trace", "webhook", { ...meta, http: res.status, result });
   return res;
 }
 async function handleWebhookInner(req: Request, d: Deps): Promise<Response> {

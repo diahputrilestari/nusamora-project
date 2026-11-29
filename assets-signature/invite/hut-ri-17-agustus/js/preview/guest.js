@@ -39,6 +39,13 @@ const ERR = {
     fitur_nonaktif: 'Fitur ini dimatikan oleh pemilik undangan.',
     tidak_tersedia: 'Undangan tidak tersedia.',
     batas_tercapai: 'Batas jumlah tamu sudah tercapai.',
+    nama_sudah_dipakai: 'Nama ini sudah mengirim konfirmasi. Isi kode edit Anda untuk mengubahnya, atau tulis nama lengkap bila Anda tamu yang berbeda.',
+    kode_tidak_valid: 'Kode edit tidak cocok. Minta pemilik acara membuatkan kode baru bila hilang.',
+    terlalu_banyak_permintaan: 'Terlalu banyak kiriman dari jaringan ini. Coba lagi beberapa saat lagi.',
+    sedang_sibuk: 'Banyak tamu sedang mengirim. Coba lagi dalam satu menit.',
+    terlalu_panjang: 'Isian terlalu panjang.',
+    duplikat: 'Ucapan yang sama sudah terkirim.',
+    isi_wajib: 'Nama dan ucapan wajib diisi.',
 };
 export function mountGuestPanel(host) {
     if (remote.mode === 'demo')
@@ -72,16 +79,44 @@ export function mountGuestPanel(host) {
     };
     experienceStore.subscribe(sync);
     sync();
+    // Security Batch A: kiriman tamu lewat Edge Function guest-submit (rate limit server-side, kode edit RSVP).
+    const devId = () => {
+        try {
+            let v = localStorage.getItem('nm:dev');
+            if (!v || !/^[A-Za-z0-9_-]{16,64}$/.test(v)) {
+                const b = new Uint8Array(18);
+                crypto.getRandomValues(b);
+                v = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+                localStorage.setItem('nm:dev', v);
+            }
+            return v;
+        }
+        catch {
+            return undefined;
+        }
+    };
     const send = async (fn, args) => {
         if (remote.mode !== 'live')
             return { ok: true, preview: true };
-        return (await api().rpc(fn, args));
+        const { base, key } = api();
+        if (!base || !key)
+            throw new Error('config');
+        const body = fn === 'submit_rsvp'
+            ? { action: 'rsvp', slug: args.p_slug, name: args.p_name, attendance: args.p_attendance, pax: args.p_pax, note: args.p_note, code: args.code || null }
+            : { action: 'wish', slug: args.p_slug, name: args.p_name, message: args.p_message, attendance: args.p_attendance };
+        body.dev = devId();
+        const r = await fetch(`${base}/functions/v1/guest-submit`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+        const j = await r.json().catch(() => ({}));
+        if (j && (j.ok === true || j.error))
+            return j;
+        throw new Error('http_' + r.status);
     };
     function rsvpView() {
         body.innerHTML = `<form id="f"><label for="n">Nama</label><input id="n" maxlength="60" value="${esc(guest)}" required>
       <label for="a">Kehadiran</label><select id="a"><option value="hadir">Hadir</option><option value="ragu">Masih ragu</option><option value="tidak">Tidak hadir</option></select>
       <div id="px"><label for="p">Jumlah tamu</label><select id="p">${Array.from({ length: 10 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select></div>
       <label for="o">Catatan (opsional)</label><textarea id="o" rows="2" maxlength="300"></textarea>
+      <label for="k">Kode edit (isi hanya bila mengubah jawaban)</label><input id="k" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
       <button class="go" type="submit">Kirim konfirmasi</button><div class="msg" id="m"></div>${note}</form>`;
         const f = body.querySelector('#f');
         const sel = f.querySelector('#a');
@@ -99,10 +134,11 @@ export function mountGuestPanel(host) {
                     p_attendance: sel.value,
                     p_pax: Number(f.querySelector('#p').value),
                     p_note: f.querySelector('#o').value || null,
+                    code: f.querySelector('#k').value.trim() || null,
                 });
                 if (r.ok === false)
                     throw new Error(r.error || 'gagal');
-                m.textContent = 'Terima kasih, konfirmasi Anda sudah kami terima.';
+                m.textContent = 'Terima kasih, konfirmasi Anda sudah kami terima.' + (r.code ? ' Kode edit Anda: ' + r.code + ' (simpan untuk mengubah jawaban; jangan dibagikan).' : '');
             }
             catch (err) {
                 m.className = 'msg bad';

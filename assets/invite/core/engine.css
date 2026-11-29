@@ -288,6 +288,12 @@ svg { display: block; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } } @keyframes dash { to { stroke-dashoffset: 0; } }
 .ok-box h3 { margin: 14px 0 4px; font: 600 22px/1.3 var(--serif); color: var(--heading); }
 .ok-box p { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; }
+.rcode { margin: 0 auto 14px; max-width: 360px; display: grid; gap: 8px; justify-items: center; }
+.rcode p { margin: 0; }
+.rcode code { font: 600 17px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; padding: 8px 12px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); user-select: all; word-break: break-all; }
+.rk { text-align: center; margin-top: 12px; }
+.lnk { background: none; border: 0; padding: 4px; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rkw { margin-top: 8px; display: grid; gap: 8px; }
 
 /* hadiah */
 .acc { display: grid; gap: 16px; justify-items: center; margin-top: 8px; }

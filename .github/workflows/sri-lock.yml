@@ -1,0 +1,38 @@
+name: sri-lock
+# A5: membuat hash SRI dari file CDN yang BENAR-BENAR diunduh (versi dipin) dan menyalin modul Signature ke assets/vendor.
+# Manual saja. Tidak melakukan push: hasilnya diunggah sebagai artefak patch untuk direview lalu di-commit oleh pemilik.
+# Mingguan: verify-remote memastikan file CDN masih sama dengan hash yang terkunci.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "generate = unduh + hitung hash + patch (artefak); verify = bandingkan CDN dengan sri-lock.json"
+        default: generate
+        type: choice
+        options: [generate, verify]
+  schedule:
+    - cron: "17 2 * * 1"
+permissions:
+  contents: read
+jobs:
+  sri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Bandingkan CDN dengan lock
+        if: github.event_name == 'schedule' || inputs.mode == 'verify'
+        run: node ops/sri/sri.mjs verify-remote
+      - name: Unduh, hitung hash, pasang
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'generate'
+        run: |
+          node ops/sri/sri.mjs fetch
+          node ops/sri/sri.mjs apply
+          node ops/sri/sri.mjs check
+          git add -A ops/sri assets/vendor && git diff --cached --binary > "$RUNNER_TEMP/sri.patch"; git diff --binary >> "$RUNNER_TEMP/sri.patch"
+          ls -la "$RUNNER_TEMP/sri.patch"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'generate'
+        with: { name: sri-patch, path: "${{ runner.temp }}/sri.patch", retention-days: 14 }

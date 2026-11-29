@@ -400,11 +400,36 @@
       });
       $("#g-out").addEventListener("click", function (e) { var b = e.target.closest("[data-cp]"); if (b) copyText(b.dataset.cp, b); });
       var NOTDB = "<span>Fitur ini aktif setelah <code>backend/essential-schema.sql</code> dijalankan di Supabase.</span>";
-      sb.from("rsvps").select("guest_name,attendance,pax,note,updated_at").eq("invitation_id", inv.id).order("updated_at", { ascending: false }).limit(1000).then(function (r) {
-        var box = $("#g-rsvp"); if (r.error) { box.innerHTML = NOTDB; return; }
-        var L = r.data || [], c = { hadir: 0, tidak: 0, ragu: 0 }, pax = 0; L.forEach(function (x) { c[x.attendance]++; if (x.attendance === "hadir") pax += x.pax; });
-        box.innerHTML = L.length ? '<div class="gstat"><div><b>' + c.hadir + "</b><span>Hadir (" + pax + " orang)</span></div><div><b>" + c.ragu + "</b><span>Masih ragu</span></div><div><b>" + c.tidak + '</b><span>Tidak hadir</span></div></div><ul class="glist">' + L.slice(0, 200).map(function (x) { return "<li><b>" + esc(x.guest_name) + '</b><span class="tag">' + esc({ hadir: "Hadir " + x.pax + " org", tidak: "Tidak hadir", ragu: "Ragu" }[x.attendance]) + "</span>" + (x.note ? "<small>" + esc(x.note) + "</small>" : "") + "</li>"; }).join("") + "</ul>" : "Belum ada konfirmasi kehadiran.";
+      /* RSVP: pemilik bisa membuat kode edit baru (kode lama otomatis tidak berlaku) atau menghapus RSVP.
+         Kode hanya ditampilkan sekali di sini; database menyimpan hash-nya. */
+      function loadRsvp() {
+        sb.from("rsvps").select("id,guest_name,attendance,pax,note,updated_at,code_set_at").eq("invitation_id", inv.id).order("updated_at", { ascending: false }).limit(1000).then(function (r) {
+          var box = $("#g-rsvp"); if (r.error) { box.innerHTML = NOTDB; return; }
+          var L = r.data || [], c = { hadir: 0, tidak: 0, ragu: 0 }, pax = 0; L.forEach(function (x) { c[x.attendance]++; if (x.attendance === "hadir") pax += x.pax; });
+          box.innerHTML = L.length ? '<div class="gstat"><div><b>' + c.hadir + "</b><span>Hadir (" + pax + " orang)</span></div><div><b>" + c.ragu + "</b><span>Masih ragu</span></div><div><b>" + c.tidak + '</b><span>Tidak hadir</span></div></div><p class="fine">Tamu yang kehilangan kode edit: pastikan identitasnya lebih dulu (mis. lewat WhatsApp), lalu buat kode baru dan kirimkan langsung kepadanya.</p><ul class="glist">' + L.slice(0, 200).map(function (x) {
+            return "<li><b>" + esc(x.guest_name) + '</b><span class="tag">' + esc({ hadir: "Hadir " + x.pax + " org", tidak: "Tidak hadir", ragu: "Ragu" }[x.attendance]) + "</span>" + (x.note ? "<small>" + esc(x.note) + "</small>" : "") +
+              '<span class="acts"><button type="button" class="btn o sm" data-rc="' + esc(x.id) + '">' + (x.code_set_at ? "Buat kode baru" : "Buat kode edit") + '</button><button type="button" class="btn o sm" data-rd="' + esc(x.id) + '">Hapus</button></span><span class="rcode-out" data-ro="' + esc(x.id) + '"></span></li>';
+          }).join("") + "</ul>" : "Belum ada konfirmasi kehadiran.";
+        });
+      }
+      $("#g-rsvp").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-rc],[data-rd],[data-rcp]"); if (!b) return;
+        if (b.dataset.rcp) { copyText(b.dataset.rcp, b); return; }
+        if (b.dataset.rd) {
+          if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin hapus?"; setTimeout(function () { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Hapus"; } }, 4000); return; }
+          b.disabled = true; sb.rpc("owner_rsvp_delete", { p_id: b.dataset.rd }).then(function (r) { if (r.error) { b.disabled = false; toast("Gagal menghapus RSVP.", "bad"); return; } toast("RSVP dihapus."); loadRsvp(); });
+          return;
+        }
+        b.disabled = true;
+        sb.rpc("owner_rsvp_reset_code", { p_id: b.dataset.rc }).then(function (r) {
+          b.disabled = false;
+          if (r.error || !r.data || !r.data.code) { toast("Gagal membuat kode edit.", "bad"); return; }
+          var out = $('[data-ro="' + b.dataset.rc + '"]', $("#g-rsvp")), code = r.data.code;
+          if (out) out.innerHTML = '<small>Kode edit baru (kode lama tidak berlaku lagi): <code>' + esc(code) + '</code></small> <button type="button" class="btn o sm" data-rcp="' + esc(code) + '">Salin</button>';
+          b.textContent = "Buat kode baru";
+        });
       });
+      loadRsvp();
       function loadWishes() {
         sb.from("wishes").select("id,guest_name,message,hidden,created_at").eq("invitation_id", inv.id).order("created_at", { ascending: false }).limit(300).then(function (r) {
           var box = $("#g-wish"); if (r.error) { box.innerHTML = NOTDB; return; }

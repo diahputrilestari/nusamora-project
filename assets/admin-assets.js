@@ -79,7 +79,9 @@
 
     /* ---------- pustaka pratinjau (dimuat saat dibutuhkan) ---------- */
     const LIBS = {};
-    const loadScript = (key, src, module) => LIBS[key] || (LIBS[key] = new Promise((res, rej) => { const s = d.createElement("script"); s.src = src; if (module) s.type = "module"; s.onload = () => res(); s.onerror = () => { delete LIBS[key]; rej(new Error(key)); }; d.head.appendChild(s); }));
+    /* A5: hash SRI diisi oleh `node ops/sri/sri.mjs apply` dari file yang benar-benar diunduh; tanpa hash yang cocok, skrip tidak dimuat. */
+    const SRI = /*SRI-LOCK*/{}/*/SRI-LOCK*/;
+    const loadScript = (key, src, module) => LIBS[key] || (LIBS[key] = new Promise((res, rej) => { if (!SRI[src]) { delete LIBS[key]; rej(new Error("sri:" + key)); return; } const s = d.createElement("script"); s.src = src; s.integrity = SRI[src]; s.crossOrigin = "anonymous"; if (module) s.type = "module"; s.onload = () => res(); s.onerror = () => { delete LIBS[key]; rej(new Error(key)); }; d.head.appendChild(s); }));
     const loadMV = () => loadScript("mv", "https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js", true);
     const loadLottie = () => loadScript("lottie", "https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js");
 
