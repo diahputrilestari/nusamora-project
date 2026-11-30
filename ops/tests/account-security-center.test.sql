@@ -66,6 +66,7 @@ select pg_temp.ok('B11 pelanggan tidak bisa menulis ke antrean', (select not has
 
 -- D. Foto profil: kolom, constraint, bucket privat, RLS storage
 insert into public.profiles (id, full_name) values ('c1111111-1111-4111-8111-111111111111', 'Uji Satu'), ('c2222222-2222-4222-8222-222222222222', 'Uji Dua') on conflict (id) do nothing;
+select pg_temp.ok('D0 pelanggan punya hak UPDATE kolom avatar_path', has_column_privilege('authenticated', 'public.profiles', 'avatar_path', 'update'));
 select pg_temp.ok('D1 bucket avatars privat, batas 1 MB, hanya png/jpeg/webp', (select not public and file_size_limit = 1048576 and allowed_mime_types @> array['image/jpeg','image/png','image/webp'] and cardinality(allowed_mime_types) = 3 from storage.buckets where id = 'avatars'));
 select pg_temp.as_user('c1111111-1111-4111-8111-111111111111');
 update public.profiles set avatar_path = 'c1111111-1111-4111-8111-111111111111/a1.jpg' where id = 'c1111111-1111-4111-8111-111111111111';

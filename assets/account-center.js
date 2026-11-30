@@ -109,15 +109,36 @@
       if (["image/jpeg", "image/png", "image/webp"].indexOf(file.type) < 0) return avStatus("Format tidak didukung. Pilih JPG, PNG, atau WebP.", "bad");
       if (file.size > 8 * 1024 * 1024) return avStatus("Berkas terlalu besar (maksimal 8 MB).", "bad");
       var old = av.path, path = user.id + "/" + Date.now() + ".jpg"; avBusy(true, "Mengunggah..."); avStatus("");
-      shrink(file).then(function (blob) {
+      function bad(stage, err) { var e = new Error(stage); e.stage = stage; e.err = err || null; return e; }
+      shrink(file).then(null, function () { throw bad("proses"); }).then(function (blob) {
         return sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "3600", upsert: false }).then(function (u) {
-          if (u.error) throw new Error("up");
+          if (u.error) throw bad("unggah", u.error);
           return sb.from("profiles").update({ avatar_path: path }).eq("id", user.id).then(function (r) {
-            if (r.error) { sb.storage.from("avatars").remove([path]); throw new Error("db"); }
+            if (r.error) { sb.storage.from("avatars").remove([path]); throw bad("simpan", r.error); }
             return signed(path).then(function (url) { setAvatar(path, url); avStatus("Foto diperbarui.", "ok"); toast("Foto profil diperbarui.", "ok"); if (old) sb.storage.from("avatars").remove([old]); });
-          });
-        });
-      }).then(null, function () { avBusy(false, av.path ? "Ubah foto" : "Unggah foto"); avStatus("Gagal mengunggah foto. Coba lagi.", "bad"); });
+          }, function (er) { sb.storage.from("avatars").remove([path]); throw bad("simpan", er); });
+        }, function (er) { throw bad("unggah", er); });
+      }).then(null, function (e) { avBusy(false, av.path ? "Ubah foto" : "Unggah foto"); avStatus(avReason(e), "bad"); });
+    }
+    /* Alasan gagal yang bisa dipahami pengguna (+ kode untuk bantuan). Tidak pernah menampilkan "Gagal" tanpa sebab. */
+    function avReason(e) {
+      var er = (e && e.err) || {}, msg = String(er.message || er.error || "").toLowerCase(), code = String(er.code || er.statusCode || er.status || ""), tag = code ? " (kode: " + code + ")" : "";
+      if (e && e.stage === "proses") return "Foto tidak bisa diproses di browser ini. Coba foto lain berformat JPG atau PNG.";
+      if (e && e.stage === "unggah") {
+        if (/failed to fetch|network|load failed/.test(msg) || (!msg && !code)) return "Tidak bisa terhubung ke penyimpanan. Periksa koneksi internet lalu coba lagi.";
+        if (/bucket not found/.test(msg)) return "Penyimpanan foto belum disiapkan di server. Hubungi tim NusaMora." + tag;
+        if (/too large|payload|size/.test(msg) || code === "413") return "Ukuran foto terlalu besar. Pilih foto yang lebih kecil." + tag;
+        if (/mime|type/.test(msg) || code === "415") return "Format foto tidak diizinkan oleh server. Gunakan JPG, PNG, atau WebP." + tag;
+        if (/row-level|unauthorized|jwt|permission|forbidden/.test(msg) || code === "403" || code === "401") return "Anda tidak punya izin mengunggah. Keluar lalu masuk lagi, atau hubungi tim NusaMora." + tag;
+        return "Foto gagal diunggah ke penyimpanan: " + String(er.message || "kesalahan tidak dikenal").slice(0, 120) + tag;
+      }
+      if (e && e.stage === "simpan") {
+        if (code === "42501" || /permission denied/.test(msg)) return "Foto terunggah tetapi server belum mengizinkan menyimpannya ke profil (izin kolom). Hubungi tim NusaMora." + tag;
+        if (code === "23514") return "Server menolak alamat foto (aturan folder). Hubungi tim NusaMora." + tag;
+        if (/failed to fetch|network/.test(msg)) return "Foto terunggah tetapi koneksi terputus saat menyimpan ke profil. Coba lagi.";
+        return "Foto terunggah tetapi gagal disimpan ke profil: " + String(er.message || "kesalahan tidak dikenal").slice(0, 120) + tag;
+      }
+      return "Gagal memproses foto. Coba lagi.";
     }
     function removeAvatar() {
       var b = $("#av-rm"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin hapus?"; setTimeout(function () { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Hapus foto"; } }, 6000); return; }

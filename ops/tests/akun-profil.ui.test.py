@@ -17,7 +17,7 @@ function tbl(t){var st={op:'select',row:null,cols:''};var o={};
  ['order','range','or','in','eq','limit','neq','gte','lte'].forEach(function(m){o[m]=function(){return o}});o.select=function(c){st.cols=c||'';return o};
  o.update=function(r){st.op='update';st.row=r;return o};o.upsert=function(r,opt){st.op='upsert';st.row=r;window.__c.push(['upsert:'+t,r,opt]);return o};
  function res(){
-  if(t==='profiles'){if(st.op==='update'){window.__c.push(['update:profiles',st.row]);if(window.__FAILSAVE)return{data:null,error:{message:'x'}};if('avatar_path' in st.row){if(window.__AVFAIL==='db')return{data:null,error:{message:'x'}};PROFILE.avatar_path=st.row.avatar_path;return{data:null,error:null}}Object.assign(PROFILE,st.row);return{data:null,error:null}}
+  if(t==='profiles'){if(st.op==='update'){window.__c.push(['update:profiles',st.row]);if(window.__FAILSAVE)return{data:null,error:{message:'x'}};if('avatar_path' in st.row){if(window.__AVFAIL==='db')return{data:null,error:{code:'42501',message:'permission denied for table profiles'}};PROFILE.avatar_path=st.row.avatar_path;return{data:null,error:null}}Object.assign(PROFILE,st.row);return{data:null,error:null}}
    if(st.cols==='avatar_path'){if(window.__AV!=='ready')return{data:null,error:{code:'42703',message:'column profiles.avatar_path does not exist'}};return{data:{avatar_path:PROFILE.avatar_path||null},error:null}}return{data:PROFILE,error:null}}
   if(t==='notif_preferences'){if(st.op==='upsert')return{data:null,error:null};
    if(window.__NP==='missing')return{data:null,error:{code:'PGRST205',message:'no table'}};return{data:window.__NPROW||null,error:null}}
@@ -26,7 +26,7 @@ function tbl(t){var st={op:'select',row:null,cols:''};var o={};
  o.then=function(a,b){return Promise.resolve(res()).then(a,b)};return o}
 var USER={id:'u1',email:'a@b.co',email_confirmed_at:'2026-11-04T10:00:00Z',created_at:'2026-11-04T10:00:00Z',user_metadata:{}};
 window.supabase={createClient:function(){return{from:tbl,rpc:function(n){return ok(null)},
- storage:{from:function(b){return{upload:function(p,blob,opt){window.__c.push(['upload',b,p,opt,blob.size,blob.type]);return window.__AVFAIL==='up'?Promise.resolve({data:null,error:{message:'x'}}):ok({path:p})},remove:function(a){window.__c.push(['remove',b,a]);return ok([])},createSignedUrl:function(p){return ok({signedUrl:'/assets/img/jawa-tengah-s1.webp?p='+encodeURIComponent(p)})}}}},
+ storage:{from:function(b){return{upload:function(p,blob,opt){window.__c.push(['upload',b,p,opt,blob.size,blob.type]);return window.__AVFAIL==='up'?Promise.resolve({data:null,error:{message:'new row violates row-level security policy',statusCode:'403'}}):ok({path:p})},remove:function(a){window.__c.push(['remove',b,a]);return ok([])},createSignedUrl:function(p){return ok({signedUrl:'/assets/img/jawa-tengah-s1.webp?p='+encodeURIComponent(p)})}}}},
  functions:{invoke:function(){return ok({})}},
  auth:{getSession:function(){return Promise.resolve({data:{session:{access_token:'t',user:USER}}})},
   getUser:function(){return Promise.resolve({data:{user:Object.assign({},USER,window.__NEWEMAIL?{new_email:window.__NEWEMAIL}:{})}})},
@@ -142,10 +142,10 @@ with sync_playwright() as pw:
     chk("foto: tanpa galat JS", not errs, errs); pg.close()
     pg, errs = page(b, 1280, 900, "window.__NP='missing';window.__AV='ready';window.__AVFAIL='up'")
     pg.wait_for_selector("#av-pick"); pg.set_input_files("#av-file", {"name": "foto.png", "mimeType": "image/png", "buffer": png()}); pg.wait_for_selector("#ac-st-av.bad")
-    chk("foto: unggah gagal -> pesan galat, tombol aktif lagi, profil tidak diubah", "Gagal mengunggah" in pg.inner_text("#ac-st-av") and not pg.is_disabled("#av-pick") and not [c for c in calls(pg, "update:profiles") if "avatar_path" in c[1]]); pg.close()
+    chk("foto: unggah gagal -> alasan jelas (izin) + kode, tombol aktif lagi, profil tidak diubah", "tidak punya izin" in pg.inner_text("#ac-st-av") and "403" in pg.inner_text("#ac-st-av") and not pg.is_disabled("#av-pick") and not [c for c in calls(pg, "update:profiles") if "avatar_path" in c[1]]); pg.close()
     pg, errs = page(b, 1280, 900, "window.__NP='missing';window.__AV='ready';window.__AVFAIL='db'")
     pg.wait_for_selector("#av-pick"); pg.set_input_files("#av-file", {"name": "foto.png", "mimeType": "image/png", "buffer": png()}); pg.wait_for_selector("#ac-st-av.bad")
-    chk("foto: simpan ke profil gagal -> berkas yang baru diunggah dibersihkan", len(calls(pg, "remove")) == 1 and calls(pg, "remove")[0][2] == [calls(pg, "upload")[0][2]]); pg.close()
+    chk("foto: simpan ke profil gagal (42501) -> alasan jelas + kode, berkas baru dibersihkan", "izin kolom" in pg.inner_text("#ac-st-av") and "42501" in pg.inner_text("#ac-st-av") and len(calls(pg, "remove")) == 1 and calls(pg, "remove")[0][2] == [calls(pg, "upload")[0][2]]); pg.close()
     pg, errs = page(b, 390, 844, "window.__NP='missing';window.__AV='ready';PROFILE_AV=1")
     pg.wait_for_selector("#av-pick"); chk("foto: [ponsel] tombol unggah muat, tanpa scroll samping", pg.evaluate("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1") and pg.evaluate("document.querySelector('#av-pick').getBoundingClientRect().height>=40")); pg.close()
     # ---------- galat simpan profil ----------

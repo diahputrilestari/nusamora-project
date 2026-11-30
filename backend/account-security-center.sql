@@ -76,6 +76,10 @@ do $$ begin
   end if;
 end $$;
 
+-- Pengerasan keamanan membatasi UPDATE pelanggan pada profiles ke kolom tertentu (full_name, whatsapp). Tanpa hak kolom ini,
+-- menyimpan avatar_path ditolak (42501). Hanya kolom ini yang ditambahkan; kolom lain (status, plan, dst.) tetap tidak bisa diubah pelanggan.
+grant update (avatar_path) on public.profiles to authenticated;
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', false, 1048576, array['image/png','image/jpeg','image/webp'])
 on conflict (id) do update set public = false, file_size_limit = 1048576, allowed_mime_types = array['image/png','image/jpeg','image/webp'];
