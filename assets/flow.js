@@ -89,17 +89,22 @@
   function pagePaket() {
     var q = new URLSearchParams(location.search), want = pkgOk(q.get("paket"));
     Promise.all([loadPlans(), sb.from("profiles").select("plan").eq("id", U.id).maybeSingle().then(function (r) { return r.data && r.data.plan; }, function () { return null; })].concat(PKS.map(function (k) { return loadTemplates(k); }))).then(function (r) {
-      var P = r[0], sel = want || pkgOk(r[1]) || "signature", by = {}, demo = {}; P.forEach(function (p) { by[p.id] = p; });
-      PKS.forEach(function (k, i) { var t = r[2 + i][0]; demo[k] = t ? t.demo : ""; });
+      var P = r[0], sel = want || pkgOk(r[1]) || "signature", by = {}, demo = {}, thumb = {}; P.forEach(function (p) { by[p.id] = p; });
+      PKS.forEach(function (k, i) { var t = r[2 + i][0]; demo[k] = t ? t.demo : ""; thumb[k] = t && t.img ? { src: t.img, name: t.name } : null; });
       if (!P.length) { view.innerHTML = note("Paket belum tersedia", "Daftar paket belum dapat dimuat. Muat ulang halaman atau coba lagi nanti.", '<a class="btn" href="/paket">Muat ulang</a>'); return; }
       var shown = PKS.filter(function (k) { return by[k]; });
+      function pkThumb(k, m) {
+        var t = thumb[k], ph = '<span class="pk-ph" aria-hidden="true">' + esc(m.name) + "</span>";
+        return '<span class="pk-th' + (t ? "" : " ph") + '">' + (t ? '<img src="' + esc(t.src) + '" width="960" height="540" loading="lazy" decoding="async" alt="Pratinjau template undangan digital ' + esc(m.name) + (t.name ? " - " + esc(t.name) : "") + '">' : ph) + "</span>";
+      }
       function notIn(k) { var i = PKS.indexOf(k); return CMP.filter(function (c) { return !c[1][i]; }).map(function (c) { return c[0]; }); }
       function cmpTable() {
         var th = '<tr><th scope="col">Fitur</th>' + shown.map(function (k) { return '<th scope="col"' + (k === sel ? ' class="on"' : "") + ">" + PK[k].name + "</th>"; }).join("") + "</tr>";
-        var yes = '<td class="y"><span aria-hidden="true">\u2713</span><span class="sr">Termasuk</span></td>', no = '<td class="n"><span aria-hidden="true">\u2013</span><span class="sr">Tidak termasuk</span></td>';
-        var rows = CMP.map(function (c) { return "<tr><th scope=\"row\">" + esc(c[0]) + "</th>" + shown.map(function (k) { return c[1][PKS.indexOf(k)] ? yes : no; }).join("") + "</tr>"; }).join("");
-        var nums = [["Masa aktif", function (p) { return p.duration_days + " hari"; }], ["Batas galeri foto", function (p) { return p.gallery_limit + " foto"; }], ["Harga", function (p) { return prc(p); }]].map(function (n) { return '<tr class="num"><th scope="row">' + n[0] + "</th>" + shown.map(function (k) { return "<td>" + n[1](by[k]) + "</td>"; }).join("") + "</tr>"; }).join("");
-        return '<section class="cmpw card" aria-labelledby="cmp-h"><h2 id="cmp-h">Bandingkan fitur paket</h2><p class="cmph">Geser tabel ke samping untuk melihat semua paket.</p><div class="cmps" tabindex="0" role="region" aria-labelledby="cmp-h"><table class="cmp"><thead>' + th + "</thead><tbody>" + rows + nums + "</tbody></table></div></section>";
+        function yes(k) { return '<td class="y" data-label="' + PK[k].name + '"><span aria-hidden="true">\u2713</span><span class="sr">Termasuk</span></td>'; }
+        function no(k) { return '<td class="n" data-label="' + PK[k].name + '"><span aria-hidden="true">\u2013</span><span class="sr">Tidak termasuk</span></td>'; }
+        var rows = CMP.map(function (c) { return "<tr><th scope=\"row\">" + esc(c[0]) + "</th>" + shown.map(function (k) { return c[1][PKS.indexOf(k)] ? yes(k) : no(k); }).join("") + "</tr>"; }).join("");
+        var nums = [["Masa aktif", function (p) { return p.duration_days + " hari"; }], ["Batas galeri foto", function (p) { return p.gallery_limit + " foto"; }], ["Harga", function (p) { return prc(p); }]].map(function (n) { return '<tr class="num"><th scope="row">' + n[0] + "</th>" + shown.map(function (k) { return '<td data-label="' + PK[k].name + '">' + n[1](by[k]) + "</td>"; }).join("") + "</tr>"; }).join("");
+        return '<section class="cmpw card" aria-labelledby="cmp-h"><h2 id="cmp-h">Bandingkan fitur paket</h2><div class="cmps" tabindex="0" role="region" aria-labelledby="cmp-h"><table class="cmp"><thead>' + th + "</thead><tbody>" + rows + nums + "</tbody></table></div></section>";
       }
       function info() {
         return '<section class="pkinfo card" aria-labelledby="pki-h"><h2 id="pki-h">Informasi penting</h2><dl>' +
@@ -113,10 +118,11 @@
           '<div class="pkg3" role="radiogroup" aria-label="Pilih paket">' + shown.map(function (k) {
             var p = by[k], m = PK[k], ex = notIn(k);
             return '<div class="pkw"><label class="card pkc' + (k === sel ? " on" : "") + (k === "signature" ? " hot" : "") + '"><input type="radio" name="pk" value="' + k + '"' + (k === sel ? " checked" : "") + '>' + (k === "signature" ? '<span class="ribbon">Paling dipilih</span>' : "") +
-              '<span class="pk-ic">' + m.icon + '</span><h2>' + m.name + '</h2><b class="pk-kind">' + m.kind + '</b><p>' + m.desc + '</p><div class="pk-pr">' + prc(p) + "<small> / undangan</small></div>" + (p.discount ? '<div class="pk-du"><b>Promo: ' + esc(p.discount.name) + "</b></div>" : "") + "<div class=\"pk-du\">Aktif " + p.duration_days + " hari &middot; galeri maks. " + p.gallery_limit + " foto</div><ul>" + m.feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" +
+              pkThumb(k, m) + '<span class="pk-ic">' + m.icon + '</span><h2>' + m.name + '</h2><b class="pk-kind">' + m.kind + '</b><p>' + m.desc + '</p><div class="pk-pr">' + prc(p) + "<small> / undangan</small></div>" + (p.discount ? '<div class="pk-du"><b>Promo: ' + esc(p.discount.name) + "</b></div>" : "") + "<div class=\"pk-du\">Aktif " + p.duration_days + " hari &middot; galeri maks. " + p.gallery_limit + " foto</div><ul>" + m.feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" +
               (ex.length ? '<div class="pk-no"><b>Tidak termasuk:</b> ' + ex.map(esc).join(", ") + "</div>" : "") + "</label>" +
               '<a class="btn o pk-demo" href="/template?paket=' + k + '">Lihat katalog ' + m.name + "</a>"+ "</div>";
           }).join("") + "</div>" + cmpTable() + info() + '<div class="acts stk"><a class="btn o" href="/akun#undangan">Batal</a><button class="btn" type="button" id="go">Lanjut dengan paket ' + PK[sel].name + "</button></div></div>";
+        $$(".pk-th img").forEach(function (im) { im.addEventListener("error", function () { var w = im.parentNode; w.classList.add("ph"); w.innerHTML = '<span class="pk-ph" aria-hidden="true">' + esc(w.closest(".pkc").querySelector("h2").textContent) + "</span>"; }); });
         $$("input[name=pk]").forEach(function (i) { i.addEventListener("change", function () { sel = i.value; try { sessionStorage.setItem("nm:paket", sel); } catch (e) { } draw(); var c = $("input[name=pk]:checked"); if (c) c.focus(); }); });
         $("#go").onclick = function () { location.href = "/template?paket=" + sel; };
       }

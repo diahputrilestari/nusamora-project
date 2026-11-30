@@ -121,7 +121,7 @@ dialog.fdlg{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);o
 
 /* Step 1: demo per paket, perbandingan fitur, informasi */
 .pkw{display:grid;gap:10px;align-content:start}.pkw .pkc{height:100%}.pk-demo{justify-self:stretch;text-align:center}.pk-demo.off{opacity:.55;cursor:not-allowed}.pk-no{margin-top:6px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--mute)}.pk-no b{color:var(--ink)}
-.cmpw,.pkinfo{margin-top:24px;padding:24px}.cmpw h2,.pkinfo h2{font:700 22px var(--display);margin:0 0 14px}.cmps{overflow-x:auto;-webkit-overflow-scrolling:touch}.cmp{width:100%;border-collapse:collapse;min-width:520px;font-size:14px}.cmp th,.cmp td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:center}.cmp thead th{font-weight:700;color:var(--deep)}.cmp thead th.on{background:var(--lilac);border-radius:10px 10px 0 0}.cmp tbody th{text-align:left;font-weight:600}.cmp td.y{color:var(--ok);font-weight:800}.cmp td.n{color:var(--mute)}.cmp tr.num td{font-weight:700}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cmpw,.pkinfo{margin-top:24px;padding:24px}.cmpw h2,.pkinfo h2{font:700 22px var(--display);margin:0 0 14px}.cmps{overflow-x:auto;-webkit-overflow-scrolling:touch}.cmp{width:100%;border-collapse:collapse;font-size:14px}.cmp th,.cmp td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:center}.cmp thead th{font-weight:700;color:var(--deep)}.cmp thead th.on{background:var(--lilac);border-radius:10px 10px 0 0}.cmp tbody th{text-align:left;font-weight:600}.cmp td.y{color:var(--ok);font-weight:800}.cmp td.n{color:var(--mute)}.cmp tr.num td{font-weight:700}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pkinfo dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 18px;margin:0}.pkinfo dt{font-weight:700;color:var(--deep)}.pkinfo dd{margin:0;color:var(--mute);font-size:14px}@media(max-width:640px){.pkinfo dl{grid-template-columns:1fr;gap:4px}.pkinfo dd{margin-bottom:10px}}
 .fw>.cmpw,.fw>.pkinfo{min-width:0;max-width:100%}.cmpw .cmps{max-width:100%}
 .cmps{position:relative}
@@ -190,3 +190,22 @@ dialog.fdlg{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);o
 
 .pgn{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:28px 0 4px}.pgn .pgb{min-width:40px;height:40px;padding:0 10px;border:1px solid var(--line,#e3dcef);border-radius:12px;background:#fff;color:inherit;font:600 14px inherit;cursor:pointer}.pgn .pgb:hover{border-color:currentColor}.pgn .pgb[aria-current=page]{background:var(--ink,#2b2240);border-color:var(--ink,#2b2240);color:#fff}.pgn .pgd{padding:0 2px;opacity:.6}.pgn .btn[disabled]{opacity:.45;pointer-events:none}@media(max-width:600px){.pgn{flex-wrap:nowrap}.pgn .btn{flex:1 1 0;min-width:0;padding-inline:8px}.pgn .pgb:not([aria-current]),.pgn .pgd{display:none}.pgn .pgb[aria-current]{flex:0 0 auto;min-width:64px;order:0}.pgn .pgb[aria-current]::after{content:" / " attr(data-total)}}
 .glist li .acts{margin:0 0 0 auto;display:flex;gap:6px}.glist li .acts .btn{margin-left:0}.glist li .rcode-out{flex-basis:100%}.glist li .rcode-out:empty{display:none}.glist li .rcode-out code{font-weight:600;letter-spacing:.05em;user-select:all}
+/* thumbnail pratinjau tiap paket (sama dengan kartu katalog di landing) */
+.pk-th{display:block;margin:-8px -8px 6px;border-radius:16px;overflow:hidden;background:var(--soft);border:1px solid var(--line)}.pk-th img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}.pk-th.ph{display:grid;place-items:center;aspect-ratio:16/9;background:linear-gradient(120deg,var(--soft),var(--soft2))}.pk-ph{font:700 15px var(--sans);color:var(--mute);text-align:center;padding:8px}
+/* tabel perbandingan: tabel penuh di layar lebar, kartu per fitur di layar sempit (tanpa geser samping) */
+.cmp{min-width:0}.cmp th,.cmp td{overflow-wrap:anywhere}
+@media(max-width:640px){
+ .cmpw{padding:18px 14px}
+ .cmp,.cmp tbody{display:block;width:100%}
+ .cmp thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .cmp tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .cmp th,.cmp td{border:0;padding:4px 6px}
+ .cmp tbody th{grid-column:1/-1;font-size:14px;padding-bottom:6px}
+ .cmp td{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;border-radius:10px;background:var(--soft);padding:8px 4px;font-size:13px}
+ .cmp td::before{content:attr(data-label);font:600 11px var(--sans);color:var(--mute);letter-spacing:.02em}
+ .cmp td.y{background:var(--lilac)}
+ .cmp tr.num td{font-size:13px}
+}
+@media(max-width:340px){.cmp tr{grid-template-columns:1fr}.cmp td{flex-direction:row;justify-content:space-between;padding:8px 12px}}
+/* indikator langkah tidak melebihi layar 320px */
+@media(max-width:360px){.stp{gap:4px}.stp li{padding:6px 2px;gap:0}.stp li::before{width:22px;height:22px;font-size:11px}.stp li.cur span{display:none}}
