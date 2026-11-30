@@ -8,7 +8,7 @@
   var view = $("#view");
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(t, k) { var e = d.createElement("div"); e.className = "toast " + (k || ""); e.setAttribute("role", k === "bad" ? "alert" : "status"); e.textContent = t; $("#toasts").appendChild(e); setTimeout(function () { e.remove(); }, 4500); }
-  function nextUrl() { var n = new URLSearchParams(location.search).get("next") || "/admin"; return /^\/[^\/\\]/.test(n) || n === "/" ? n : "/admin"; }
+  function nextUrl() { var n = new URLSearchParams(location.search).get("next") || "/staff"; return /^\/[^\/\\]/.test(n) || n === "/" ? n : "/staff"; }
   function pill(t, k) { return '<span class="sec-pill ' + (k || "") + '">' + esc(t) + "</span>"; }
   function cleanMsg(e) { var m = (e && e.message) || ""; return m.replace(/^prasyarat:\s*/i, "").replace(/^ERROR:\s*/i, ""); }
   function fnErr(err) {
@@ -23,7 +23,7 @@
   function load() {
     if (!sb) { view.innerHTML = '<div class="card"><h2>Sistem belum dikonfigurasi</h2><p>Isi SUPABASE_URL dan SUPABASE_ANON_KEY di assets/config.js.</p></div>'; return Promise.resolve(); }
     return sb.auth.getSession().then(function (r) {
-      if (!r.data || !r.data.session) { location.replace("/masuk?next=" + encodeURIComponent("/admin-keamanan")); return; }
+      if (!r.data || !r.data.session) { location.replace("/masuk?next=" + encodeURIComponent("/staff/keamanan")); return; }
       S.uid = (r.data.session.user && r.data.session.user.id) || "";
       return Promise.all([sb.rpc("my_admin"), sb.auth.mfa.listFactors(), sb.auth.mfa.getAuthenticatorAssuranceLevel()]).then(function (a) {
         if (a[0].error) { view.innerHTML = '<div class="card"><h2>Panel admin belum siap</h2><p>Jalankan backend/security-mfa.sql di Supabase.</p></div>'; return; }

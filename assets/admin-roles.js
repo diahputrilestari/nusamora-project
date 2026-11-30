@@ -36,7 +36,7 @@
         if (busy) return; busy = true; last = Date.now();
         Promise.resolve(sb.rpc("admin_session_ping")).then(function (r) {
           busy = false; var v = r && r.data;
-          if (v && v.revoked) { toast(v.reason === "tidak_aktif" ? "Sesi admin berakhir karena tidak aktif." : "Sesi admin ini telah diakhiri.", "bad"); setTimeout(function () { sb.auth.signOut().then(function () { location.replace("/masuk?next=/admin"); }); }, 1200); }
+          if (v && v.revoked) { toast(v.reason === "tidak_aktif" ? "Sesi admin berakhir karena tidak aktif." : "Sesi admin ini telah diakhiri.", "bad"); setTimeout(function () { sb.auth.signOut().then(function () { location.replace("/masuk?next=/staff"); }); }, 1200); }
         }, function () { busy = false; });
       }
       try {

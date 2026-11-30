@@ -50,13 +50,14 @@ test.describe("perlindungan rute (server-side)", () => {
     await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Fdashboard$/);
   });
 
-  test("admin tanpa sesi -> halaman masuk; HTML admin tidak pernah terkirim", async ({ request, page }) => {
-    const r = await request.get("/admin", { maxRedirects: 0 });
-    expect([303, 307, 308]).toContain(r.status());
-    expect(r.headers()["location"]).toMatch(/\/login\?next=%2Fadmin$/);
-    expect(await r.text()).not.toContain("admin-home");
-    await page.goto("/admin");
-    await expect(page.getByTestId("login-form")).toBeVisible();
+  test("panel admin tanpa sesi -> 404 standar seperti alamat acak (tidak ada arahan ke login yang membocorkan alamat)", async ({ request }) => {
+    const acak = await request.get("/zz-tidak-ada-xyz", { maxRedirects: 0 });
+    for (const p of ["/staff", "/staff/keamanan", "/admin", "/admin-keamanan", "/legacy-admin"]) {
+      const r = await request.get(p, { maxRedirects: 0 });
+      expect(r.status(), p).toBe(acak.status());
+      expect(r.headers()["location"], p).toBeUndefined();
+      expect(await r.text(), p).not.toContain("admin-home");
+    }
   });
 
   test("halaman privat tidak diindeks", async ({ page }) => {

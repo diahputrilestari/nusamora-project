@@ -22,7 +22,7 @@ Setelah login, pelanggan diarahkan ke `/akun`. Menu: Dashboard, Undangan Saya, I
 
 Data dibaca dari Supabase (hanya milik pengguna sendiri, via RLS). Jalankan `backend/dashboard-schema.sql` setelah `supabase-schema.sql`. Tanpa tabel itu, dashboard tetap tampil dengan keadaan kosong. Penulisan data (undangan, paket, invoice, saldo) sengaja tidak dibuka untuk browser; itu dikerjakan backend tepercaya.
 
-## Admin Dashboard (`/admin`)
+## Admin Dashboard (`/staff`)
 
 14 modul (Dashboard, Pelanggan, Undangan, Template, Live Guest, Transaksi, Paket & Harga, Konten, Affiliate, Support, Laporan, Notifikasi, Pengaturan, Admin & Role). File: `admin.html`, `assets/admin.css`, `assets/admin.js`. Semua data berasal dari Supabase.
 RBAC ditegakkan di database (RLS + fungsi `has_perm`), bukan hanya di tampilan. Peran: super_admin, admin, finance, support, content. Setiap perubahan tercatat otomatis di `audit_logs` (trigger).
@@ -30,7 +30,7 @@ RBAC ditegakkan di database (RLS + fungsi `has_perm`), bukan hanya di tampilan. 
 Mengaktifkan:
 1. Jalankan `backend/admin-schema.sql` (setelah dua skema sebelumnya) di Supabase SQL Editor.
 2. Daftarkan akun Anda di `/daftar`, lalu jalankan baris terakhir file SQL itu (bagian "Admin pertama") dengan email Anda untuk menjadi super_admin.
-3. Buka `/admin`. Admin lain ditambahkan dari menu Admin & Role.
+3. Masuk lewat `/masuk?next=/staff` (tanpa sesi, `/staff` sengaja 404 seperti alamat acak; `/admin` lama juga 404). Admin lain ditambahkan dari menu Admin & Role.
 
 Belum terhubung: pembayaran Midtrans otomatis (webhook & refund dana), pengiriman email/WhatsApp, dan pembacaan harga/template oleh landing page. Semuanya membutuhkan layanan di sisi server.
 

@@ -55,6 +55,8 @@ export const RESERVED_SEGMENTS: readonly string[] = [
   "assets", "assets-signature", "prerender", "next", "static", "robots", "sitemap", "favicon",
   // rute penyaji halaman vanilla di Next (editor 3D lanjutan, panel admin)
   "editor-3d", "legacy-admin", "legacy-editor",
+  // alamat panel admin (lib/routing/legacy-static.ts ADMIN_PATH)
+  "staff",
 ];
 const RESERVED = new Set(RESERVED_SEGMENTS);
 export const isReservedSegment = (s: string): boolean => RESERVED.has(s.toLowerCase());

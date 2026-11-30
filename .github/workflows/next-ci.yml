@@ -61,6 +61,13 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/login)" = "307"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/paket.html)" = "307"
           curl -s -o /dev/null -w 'login -> %{redirect_url}\n' http://localhost:3100/login
+          # Panel admin di /staff: tanpa sesi = 404 standar persis seperti alamat acak; /admin lama juga 404
+          acak=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/zz-tidak-ada-xyz); echo "acak -> $acak"; [ "$acak" = "404" ]
+          for p in /staff /staff/keamanan /admin /en/admin /admin-keamanan /admin.html /legacy-admin; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -L "http://localhost:3100$p"); echo "$p -> $c"; [ "$c" = "404" ] || { echo "::error::$p $c (harus 404)"; exit 1; }
+          done
+          curl -s -o /dev/null -w '%{http_code}' -H 'Cookie: sb-abc-auth-token=x' http://localhost:3100/staff | grep -qx 404 || { echo "::error::/staff dengan cookie palsu harus 404"; exit 1; }
+          ! curl -s http://localhost:3100/robots.txt | grep -qiE "admin|staff" || { echo "::error::robots.txt mengiklankan alamat admin"; exit 1; }
           kill %1 || true; tail -5 /tmp/nosb.log
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test

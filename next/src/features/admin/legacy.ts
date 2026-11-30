@@ -4,8 +4,8 @@ import { getAdminContext, getCurrentUser } from "@/lib/auth/session";
 
 /**
  * Panel admin = panel admin vanilla yang sudah selesai dan teruji (assets/admin*.js, RPC admin_* dengan izin + MFA
- * aal2 ditegakkan DATABASE). Dicapai lewat middleware: /admin, /en/admin -> admin.html; /admin-keamanan -> MFA.
- * Server memeriksa lebih dulu: tanpa sesi -> /login; bukan admin -> 404 (keberadaan admin tidak dikonfirmasi, HTML admin
+ * aal2 ditegakkan DATABASE). Dicapai lewat middleware: /staff -> admin.html; /staff/keamanan -> MFA (hanya bila ada cookie sesi).
+ * Server memeriksa lebih dulu: tanpa sesi sah atau bukan admin -> 404 (keberadaan panel tidak dikonfirmasi, HTML admin
  * tidak terkirim). Sesi dibagi dengan aplikasi Next lewat adaptor cookie di /assets/config.js (NM_CONFIG.AUTH_STORAGE).
  */
 
@@ -23,8 +23,8 @@ export async function serveLegacyEditor(search: string) {
 }
 
 export async function serveLegacyAdmin(page: "admin.html" | "admin-keamanan.html") {
-  const back = page === "admin.html" ? "/admin" : "/admin-keamanan";
-  if (!(await getCurrentUser())) return new Response(null, { status: 307, headers: { Location: `/login?next=${encodeURIComponent(back)}`, "Cache-Control": "no-store" } });
+  // Tanpa sesi sah: 404, bukan arahan ke login (arahan akan membocorkan alamat panel). Admin masuk lewat /masuk?next=/staff.
+  if (!(await getCurrentUser())) return new Response(NOT_FOUND, { status: 404, headers: headers("text/html; charset=utf-8") });
   // Halaman MFA juga boleh dibuka admin yang belum aal2 (mfaNeeded); izin data tetap 0 sampai MFA lulus (DB).
   if (!(await getAdminContext())) return new Response(NOT_FOUND, { status: 404, headers: headers("text/html; charset=utf-8") });
   try {

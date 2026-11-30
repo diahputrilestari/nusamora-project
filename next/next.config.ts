@@ -37,7 +37,7 @@ const nextConfig: NextConfig = {
   },
   // Situs lama: /<halaman>.html -> /<halaman> (setara .htaccess). Path bertitik tidak melewati middleware.
   async redirects() {
-    return [{ source: "/:page(index|masuk|daftar|akun|buat|editor|pembayaran|paket|template|preview|lupa-password|atur-password|syarat-ketentuan|kebijakan-privasi|cari-teman|konten|portofolio|undangan|admin|admin-keamanan).html", destination: "/:page", permanent: false }];
+    return [{ source: "/:page(index|masuk|daftar|akun|buat|editor|pembayaran|paket|template|preview|lupa-password|atur-password|syarat-ketentuan|kebijakan-privasi|cari-teman|konten|portofolio|undangan).html", destination: "/:page", permanent: false }];
   },
   /**
    * Redirect URL lama (/paket -> /id/pricing, dst.) SENGAJA belum diaktifkan: ditambahkan per tahap, tepat saat halaman

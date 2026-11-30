@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { THEMES_3D, legacyCsp, legacyStatic as ls, vanillaRoute } from "../../src/lib/routing/legacy-static.ts";
+import { hasSessionCookie, THEMES_3D, legacyCsp, legacyStatic as ls, vanillaRoute } from "../../src/lib/routing/legacy-static.ts";
 
 const legacyStatic = (p: string) => ls(p, "next");
 
@@ -32,10 +32,13 @@ test("CSP halaman vanilla: tanpa eval, tanpa analytics, frame-ancestors self", (
   assert.match(c, /object-src 'none'/);
 });
 
-test("panel admin vanilla lewat route handler terperiksa; URL lama vanilla dialihkan", () => {
-  assert.deepEqual(legacyStatic("/admin"), { type: "rewrite", to: "/legacy-admin" });
-  assert.deepEqual(legacyStatic("/en/admin"), { type: "rewrite", to: "/legacy-admin" });
-  assert.deepEqual(legacyStatic("/admin-keamanan"), { type: "rewrite", to: "/legacy-admin/keamanan" });
+test("panel admin vanilla di /staff lewat route handler terperiksa; /admin lama bukan lagi panel", () => {
+  assert.deepEqual(legacyStatic("/staff"), { type: "rewrite", to: "/legacy-admin" });
+  assert.deepEqual(legacyStatic("/staff/keamanan"), { type: "rewrite", to: "/legacy-admin/keamanan" });
+  for (const old of ["/admin", "/en/admin", "/admin-keamanan", "/staff/x", "/en/staff"]) assert.equal(legacyStatic(old, "next"), null, old);
+  assert.equal(hasSessionCookie(["sb-ixzmogwaaajkyltcnwaf-auth-token"]), true);
+  assert.equal(hasSessionCookie(["sb-abc-auth-token.0", "x"]), true);
+  assert.equal(hasSessionCookie(["NEXT_LOCALE", "sb-abc-auth-token-code-verifier"]), false);
   assert.deepEqual(legacyStatic("/masuk"), { type: "redirect", to: "/login" });
   assert.deepEqual(legacyStatic("/akun"), { type: "redirect", to: "/dashboard" });
   assert.equal(legacyStatic("/admin/x"), null);
@@ -64,8 +67,10 @@ test("mode vanilla (production): halaman situs lama disajikan apa adanya, setara
   assert.deepEqual(v("/editor-3d"), { type: "redirect", to: "/editor" });
   assert.deepEqual(v("/en"), { type: "redirect", to: "/" });
   assert.deepEqual(v("/en/pricing"), { type: "redirect", to: "/pricing" });
-  // tetap: admin terlindung, undangan, aset
-  assert.deepEqual(v("/admin"), { type: "rewrite", to: "/legacy-admin" });
+  // tetap: admin terlindung (/staff), /admin lama = alamat biasa (404 standar), undangan, aset
+  assert.deepEqual(v("/staff"), { type: "rewrite", to: "/legacy-admin" });
+  assert.equal(v("/admin"), null);
+  assert.deepEqual(v("/en/admin"), { type: "redirect", to: "/admin" });
   assert.equal(v("/uji-undangan"), null);
   assert.equal(vanillaRoute("/api/health"), null);
   assert.deepEqual(v("/live"), { type: "redirect", to: "/live/" });

@@ -57,7 +57,7 @@ test.describe("situs marketing (React Server Components, data dari Supabase tiru
     for (const u of ["/paket", "/template", "/artikel", "/en/pricing", "/artikel/cara-memulai", "/en/article/how-to-start"]) expect(sm, u).toContain(u);
     expect(sm).not.toContain("uji-undangan");
     const rb = await (await request.get("/robots.txt")).text();
-    expect(rb).toContain("Disallow: /dashboard"); expect(rb).toContain("Disallow: /admin"); expect(rb).toContain("Sitemap:");
+    expect(rb).toContain("Disallow: /dashboard"); expect(rb).not.toMatch(/admin|staff/); expect(rb).toContain("Sitemap:");
   });
 });
 

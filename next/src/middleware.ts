@@ -4,7 +4,7 @@ import { routing } from "./i18n/routing";
 import { updateSession } from "./lib/supabase/middleware";
 import { buildCsp, cspHeaderName, makeNonce } from "./lib/security/csp";
 import { OK_PATH } from "./lib/routing/routes";
-import { legacyCsp, legacyStatic } from "./lib/routing/legacy-static";
+import { hasSessionCookie, legacyCsp, legacyStatic } from "./lib/routing/legacy-static";
 
 const intl = createMiddleware(routing);
 
@@ -62,7 +62,10 @@ export default async function middleware(request: NextRequest) {
   if (!OK_PATH.test(request.nextUrl.pathname)) return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const path = request.nextUrl.pathname, search = request.nextUrl.search;
   // Halaman statis vanilla (build 3D, venue live) disajikan dari public/; lihat lib/routing/legacy-static.ts.
-  const legacy = legacyStatic(path);
+  let legacy = legacyStatic(path);
+  // Panel admin (/staff): tanpa cookie sesi diperlakukan seperti alamat acak (404 standar dari aplikasi), sehingga
+  // keberadaannya tidak terbaca pemindai. Dengan cookie, route handler memeriksa admin di server.
+  if (legacy?.type === "rewrite" && legacy.to.startsWith("/legacy-admin") && !hasSessionCookie(request.cookies.getAll().map((c) => c.name))) legacy = null;
   if (legacy) {
     if (legacy.type === "notfound") return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     if (legacy.type === "redirect") return relRedirect(request, legacy.to + search);

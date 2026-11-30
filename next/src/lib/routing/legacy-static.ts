@@ -61,10 +61,19 @@ export function vanillaRoute(p: string): LegacyAction {
   return null;
 }
 
+/** Alamat publik panel admin & halaman keamanan (MFA) admin. */
+export const ADMIN_PATH = "/staff";
+export const ADMIN_MFA_PATH = "/staff/keamanan";
+/** Ada cookie sesi Supabase (@supabase/ssr: sb-<ref>-auth-token, bisa terpecah .0/.1). Hanya penyaring awal; admin tetap
+ *  diperiksa di server (serveLegacyAdmin) dan izin data ditegakkan database. */
+export const hasSessionCookie = (names: Iterable<string>): boolean => { for (const n of names) if (/^sb-[a-z0-9]+-auth-token(\.\d+)?$/.test(n)) return true; return false; };
+
 export function legacyStatic(pathname: string, mode: UiMode = uiMode()): LegacyAction {
-  // Panel admin vanilla (sudah teruji) disajikan route handler yang memeriksa admin di server lebih dulu.
-  if (pathname === "/admin" || pathname === "/en/admin") return { type: "rewrite", to: "/legacy-admin" };
-  if (pathname === "/admin-keamanan") return { type: "rewrite", to: "/legacy-admin/keamanan" };
+  // Panel admin vanilla (sudah teruji) di alamat yang tidak mudah ditebak (/staff, keputusan pemilik 30 Nov 2026), disajikan
+  // route handler yang memeriksa admin di server. Middleware hanya meneruskan bila ada cookie sesi; tanpa itu /staff
+  // diperlakukan seperti alamat acak (404 standar). /admin, /en/admin, /admin-keamanan lama kini 404 biasa.
+  if (pathname === ADMIN_PATH) return { type: "rewrite", to: "/legacy-admin" };
+  if (pathname === ADMIN_MFA_PATH) return { type: "rewrite", to: "/legacy-admin/keamanan" };
   if (mode === "vanilla") {
     const v = vanillaRoute(pathname);
     if (v) return v;

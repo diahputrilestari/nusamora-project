@@ -166,12 +166,12 @@ test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
     expect(u.pathname + u.search).toBe("/paket?a=1");
   });
 
-  test("URL lama vanilla: /masuk -> /login dengan next; /admin-keamanan tanpa sesi -> login", async ({ page }) => {
-    const r = await page.request.get("/masuk?next=/admin", { maxRedirects: 0 });
+  test("URL lama vanilla: /masuk -> /login dengan next; halaman MFA admin tanpa sesi -> 404 (bukan arahan ke login)", async ({ page }) => {
+    const r = await page.request.get("/masuk?next=/staff", { maxRedirects: 0 });
     expect(r.status()).toBe(307);
-    expect(new URL(r.headers()["location"]!, "http://localhost:3000").pathname + new URL(r.headers()["location"]!, "http://localhost:3000").search).toMatch(/^\/login\?next=(%2F|\/)admin$/);
-    const k = await page.request.get("/admin-keamanan?page=x", { maxRedirects: 0 });
-    expect(k.status()).toBe(307);
-    expect(k.headers()["location"]).toBe("/login?next=%2Fadmin-keamanan");
+    expect(new URL(r.headers()["location"]!, "http://localhost:3000").pathname + new URL(r.headers()["location"]!, "http://localhost:3000").search).toMatch(/^\/login\?next=(%2F|\/)staff$/);
+    const k = await page.request.get("/staff/keamanan?page=x", { maxRedirects: 0 });
+    expect(k.status()).toBe(404);
+    expect(k.headers()["location"]).toBeUndefined();
   });
 });

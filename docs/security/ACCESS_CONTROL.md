@@ -10,7 +10,7 @@
 | Operator (service_role) | Backup/restore, reset MFA (`ops/security/reset-admin-mfa.mjs`) | kunci hanya di mesin operator/GitHub Secrets |
 
 ## Siklus MFA admin (terbukti di stack lokal, 48/48)
-1. Admin mendaftar TOTP di `/admin-keamanan` → faktor terverifikasi **belum** memberi akses.
+1. Admin mendaftar TOTP di `/staff/keamanan` → faktor terverifikasi **belum** memberi akses.
 2. Super admin **lain** menyetujui (`admin_approve_mfa`); tidak bisa menyetujui diri sendiri; non-super ditolak.
 3. Setelah disetujui + login aal2 → akses penuh sesuai izin. Hanya password (aal1) → daftar izin kosong, RLS menyembunyikan data admin, Edge Function 403.
 4. Pelanggan/admin lain tidak dapat membaca/menghapus/mendaftarkan faktor akun orang lain (GoTrue + RPC).

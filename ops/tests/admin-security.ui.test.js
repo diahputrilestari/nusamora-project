@@ -2,7 +2,7 @@
 const http = require("http"), fs = require("fs"), path = require("path"), { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../..");
 const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
-const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split("?")[0]); let f = path.join(root, u); if (!fs.existsSync(f) && fs.existsSync(f + ".html")) f += ".html"; if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404).end(); return; } r.writeHead(200, { "Content-Type": T[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
+const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split("?")[0]); u = { "/staff": "/admin.html", "/staff/keamanan": "/admin-keamanan.html" }[u] || u; let f = path.join(root, u); if (!fs.existsSync(f) && fs.existsSync(f + ".html")) f += ".html"; if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404).end(); return; } r.writeHead(200, { "Content-Type": T[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
 const FAKE = `(function(){
  var W=window, st=W.__ST=W.__ST||{session:true,role:"super_admin",email:"aa@x.id",factors:[],unverified:[],level:"aal1",mfaRequired:false,pwRequired:false,pwOk:false,admin:true,calls:[],setErr:null,admins:[{email:"aa@x.id",role:"super_admin",factors:0,password_ok:false},{email:"<b>cc</b>@x.id",role:"content",factors:0,password_ok:false}]};
  function needed(){return (st.mfaRequired&&st.level!=="aal2")||(st.pwRequired&&!st.pwOk)}
@@ -29,7 +29,7 @@ srv.listen(8792, async () => {
     if (init) await p.addInitScript(init); return p; };
   const U = "http://127.0.0.1:8792";
   // 1. pendaftaran
-  let p = await mk(); await p.goto(U + "/admin-keamanan"); await p.waitForSelector("#c-fac");
+  let p = await mk(); await p.goto(U + "/staff/keamanan"); await p.waitForSelector("#c-fac");
   ok("tanpa perangkat: pesan 'Belum ada perangkat'", /Belum ada perangkat/.test(await p.textContent("#c-fac")));
   await p.click("#b-enr"); await p.waitForSelector("#f-enr");
   ok("QR tampil sebagai <img> dan kunci manual tampil", (await p.getAttribute(".sec-qr img", "src")).startsWith("data:image/svg+xml") && /JBSWY3DPEHPK3PXP/.test(await p.textContent(".sec-qr code")));
@@ -45,37 +45,37 @@ srv.listen(8792, async () => {
   await p.click("[data-rm]"); await p.waitForFunction(() => __ST.factors.length === 0); ok("hapus: klik kedua menghapus", true);
   // 2. tantangan MFA
   p = await mk(() => { window.__ST = { session: true, role: "super_admin", email: "aa@x.id", factors: [{ id: "f1", friendly_name: "HP", status: "verified" }], unverified: [], level: "aal1", mfaRequired: true, pwRequired: false, pwOk: true, admin: true, calls: [], admins: [] }; });
-  await p.goto(U + "/admin-keamanan?next=/admin"); await p.waitForSelector("#f-chal");
+  await p.goto(U + "/staff/keamanan?next=/staff"); await p.waitForSelector("#f-chal");
   ok("MFA wajib & aal1: kartu tantangan + peringatan akses ditahan", /ditahan/.test(await p.textContent("#view")) && !(await p.$("#c-adm")));
   ok("saat aal1, tombol tambah perangkat tidak ditawarkan", !(await p.$("#b-enr")));
   await p.fill("#code", "111111"); await p.click("#f-chal button"); await p.waitForSelector("#e-chal:not([hidden])"); ok("kode tantangan salah -> galat", /salah/.test(await p.textContent("#e-chal")));
-  await Promise.all([p.waitForURL("**/admin", { timeout: 8000 }).catch(() => null), (async () => { await p.fill("#code", "123456"); await p.click("#f-chal button"); })()]);
-  ok("kode benar -> diarahkan ke /admin (next)", new URL(p.url()).pathname === "/admin");
+  await Promise.all([p.waitForURL("**/staff", { timeout: 8000 }).catch(() => null), (async () => { await p.fill("#code", "123456"); await p.click("#f-chal button"); })()]);
+  ok("kode benar -> diarahkan ke /staff (next)", new URL(p.url()).pathname === "/staff");
   // 3. admin.js mengarahkan bila MFA dibutuhkan
   p = await mk(() => { window.__ST = { session: true, role: "super_admin", email: "aa@x.id", factors: [{ id: "f1", status: "verified" }], unverified: [], level: "aal1", mfaRequired: true, pwRequired: false, pwOk: true, admin: true, calls: [], admins: [] }; });
-  await p.goto(U + "/admin"); await p.waitForURL("**/admin-keamanan**", { timeout: 8000 }).catch(() => null);
-  ok("/admin dengan needed=true diarahkan ke /admin-keamanan?next=%2Fadmin", new URL(p.url()).pathname === "/admin-keamanan" && new URL(p.url()).searchParams.get("next") === "/admin");
+  await p.goto(U + "/staff"); await p.waitForURL("**/staff/keamanan**", { timeout: 8000 }).catch(() => null);
+  ok("/staff dengan needed=true diarahkan ke /staff/keamanan?next=%2Fstaff", new URL(p.url()).pathname === "/staff/keamanan" && new URL(p.url()).searchParams.get("next") === "/staff");
   // open redirect
   p = await mk(() => { window.__ST = { session: true, role: "super_admin", email: "a@x.id", factors: [{ id: "f1", status: "verified" }], unverified: [], level: "aal1", mfaRequired: true, pwOk: true, admin: true, calls: [], admins: [] }; });
-  await p.goto(U + "/admin-keamanan?next=//evil.example/x"); await p.waitForSelector("#f-chal"); await p.fill("#code", "123456"); await p.click("#f-chal button"); await p.waitForTimeout(800);
+  await p.goto(U + "/staff/keamanan?next=//evil.example/x"); await p.waitForSelector("#f-chal"); await p.fill("#code", "123456"); await p.click("#f-chal button"); await p.waitForTimeout(800);
   ok("parameter next berbahaya (//evil) tidak diikuti", !/evil\.example/.test(p.url()));
   // 4. password
-  p = await mk(); await p.goto(U + "/admin-keamanan"); await p.waitForSelector("#f-pw");
+  p = await mk(); await p.goto(U + "/staff/keamanan"); await p.waitForSelector("#f-pw");
   await p.fill("#pw1", "abc"); ok("checklist kebijakan ter-update", (await p.$$eval("#pw-h .sec-pill.bad", (e) => e.length)) >= 2);
   await p.fill("#pw2", "xyz"); await p.click("#f-pw button"); ok("password tak sama -> galat klien", /tidak sama/.test(await p.textContent("#e-pw")));
   await p.fill("#pw2", "abc"); await p.click("#f-pw button"); await p.waitForFunction(() => /Minimal 12/.test(document.querySelector("#e-pw").textContent)); ok("galat dari server ditampilkan", true);
   await p.fill("#pw1", "kopi-Hangat#Senja-4721"); await p.fill("#pw2", "kopi-Hangat#Senja-4721"); await p.click("#f-pw button"); await p.waitForFunction(() => __ST.pwOk === true); ok("password kuat -> dikirim ke fungsi admin-password", (await p.evaluate(() => __ST.calls.includes("fn:admin-password"))));
   // 5. panel super admin
   p = await mk(() => { window.__ST = { session: true, role: "super_admin", email: "aa@x.id", factors: [{ id: "f1", friendly_name: "HP", status: "verified" }], unverified: [], level: "aal2", mfaRequired: false, pwRequired: false, pwOk: true, admin: true, calls: [], setErr: "prasyarat: admin belum mendaftarkan MFA: <i>cc@x.id</i>", admins: [{ email: "aa@x.id", role: "super_admin", factors: 1, password_ok: true }, { email: "<b>cc</b>@x.id", role: "content", factors: 0, password_ok: false }] }; });
-  await p.goto(U + "/admin-keamanan"); await p.waitForSelector("#a-mfa");
+  await p.goto(U + "/staff/keamanan"); await p.waitForSelector("#a-mfa");
   ok("tabel admin: email ber-HTML di-escape", (await p.$$("#adm-b table b")).length === 0 && /<b>cc<\/b>@x.id/.test(await p.textContent("#adm-b table")));
   await p.click("#a-mfa"); ok("aktifkan: klik pertama meminta konfirmasi", /konfirmasi/.test(await p.textContent("#a-mfa")));
   await p.click("#a-mfa"); await p.waitForSelector("#e-adm:not([hidden])"); ok("prasyarat gagal -> pesan dari server (tanpa awalan teknis) ditampilkan aman", /belum mendaftarkan MFA/.test(await p.textContent("#e-adm")) && !/^prasyarat/i.test(await p.textContent("#e-adm")) && (await p.$$("#e-adm i")).length === 0);
   await p.evaluate(() => { __ST.setErr = null; }); await p.click("#a-mfa"); await p.click("#a-mfa"); await p.waitForFunction(() => __ST.mfaRequired === true); ok("tanpa galat -> MFA wajib aktif", true);
   // 6. non-admin, tanpa sesi, mobile
-  p = await mk(() => { window.__ST = { session: true, admin: false, factors: [], unverified: [], level: "aal1", calls: [], admins: [] }; }); await p.goto(U + "/admin-keamanan"); await p.waitForSelector(".card h2"); ok("non-admin: 'Khusus admin'", /Khusus admin/.test(await p.textContent("#view")));
-  p = await mk(() => { window.__ST = { session: false, calls: [], admins: [], factors: [], unverified: [] }; }); await p.goto(U + "/admin-keamanan"); await p.waitForURL("**/masuk**", { timeout: 8000 }).catch(() => null); ok("tanpa sesi -> /masuk", new URL(p.url()).pathname === "/masuk");
+  p = await mk(() => { window.__ST = { session: true, admin: false, factors: [], unverified: [], level: "aal1", calls: [], admins: [] }; }); await p.goto(U + "/staff/keamanan"); await p.waitForSelector(".card h2"); ok("non-admin: 'Khusus admin'", /Khusus admin/.test(await p.textContent("#view")));
+  p = await mk(() => { window.__ST = { session: false, calls: [], admins: [], factors: [], unverified: [] }; }); await p.goto(U + "/staff/keamanan"); await p.waitForURL("**/masuk**", { timeout: 8000 }).catch(() => null); ok("tanpa sesi -> /masuk", new URL(p.url()).pathname === "/masuk");
   p = await mk(() => { window.__ST = { session: true, role: "super_admin", email: "aa@x.id", factors: [{ id: "f1", friendly_name: "HP", status: "verified" }], unverified: [], level: "aal2", mfaRequired: true, pwRequired: true, pwOk: true, admin: true, calls: [], admins: [{ email: "very-long-email-address-for-overflow-check@example-domain.co.id", role: "super_admin", factors: 2, password_ok: true }] }; });
-  await p.setViewportSize({ width: 390, height: 800 }); await p.goto(U + "/admin-keamanan"); await p.waitForSelector("#a-mfa"); ok("390px: tanpa overflow horizontal halaman", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.setViewportSize({ width: 390, height: 800 }); await p.goto(U + "/staff/keamanan"); await p.waitForSelector("#a-mfa"); ok("390px: tanpa overflow horizontal halaman", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   console.log(fail ? `GAGAL ${fail}` : `SEMUA LULUS (${pass})`); await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 });

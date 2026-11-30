@@ -1,18 +1,18 @@
 # MFA Admin & Kebijakan Password Admin (P0.4)
 
 ## Cara kerja (ditegakkan di database)
-- Admin mendaftarkan MFA **TOTP** (Supabase Auth) di `/admin-keamanan`. Setelah verifikasi, sesi naik ke **aal2** (klaim `aal` di JWT).
+- Admin mendaftarkan MFA **TOTP** (Supabase Auth) di `/staff/keamanan`. Setelah verifikasi, sesi naik ke **aal2** (klaim `aal` di JWT).
 - Bila `admin_mfa_required = true`, fungsi `has_perm()` — dipakai oleh seluruh kebijakan RLS & RPC admin — hanya mengembalikan `true` untuk sesi **aal2**. Jadi sesi hanya-password tidak bisa membaca/menulis data admin walau halaman admin diakali dari browser. Edge Function admin (`asset-register`, `asset-generate`) membaca `aal` dari token yang sudah diverifikasi Supabase lalu memanggil `has_perm_session`.
 - Kebijakan password admin (`admin_password_policy_required`): password diganti lewat Edge Function `admin-password` (min. 12 karakter, ≥3 jenis karakter, tanpa bagian email/kata umum/pengulangan; pelanggan tetap min. 8 + huruf + angka). Fungsi mencatat `admin_users.password_policy_at`; bila kebijakan wajib, `has_perm()` menolak admin yang belum memilikinya.
-- `my_admin()` tetap mengembalikan `role`/`perms` (kunci lama), ditambah objek `mfa` (`required`, `aal`, `enrolled`, `needed`, ...). Bila `needed`, `perms` dikosongkan dan `admin.html` mengarahkan ke `/admin-keamanan`.
+- `my_admin()` tetap mengembalikan `role`/`perms` (kunci lama), ditambah objek `mfa` (`required`, `aal`, `enrolled`, `needed`, ...). Bila `needed`, `perms` dikosongkan dan `admin.html` mengarahkan ke `/staff/keamanan`.
 - **Default: penegakan MATI.** Tidak ada admin yang terkunci saat file SQL dijalankan.
 
 ## Prosedur aktivasi (urutan wajib)
 1. Backup DB (`ops/backup/backup-db.sh`). Jalankan `backend/security-schema.sql` lalu `backend/security-mfa.sql`.
 2. Deploy: `supabase functions deploy admin-password asset-register asset-generate --no-verify-jwt`.
-3. **Setiap admin** (super admin dulu) membuka `/admin-keamanan` → daftarkan autentikator → **daftarkan perangkat kedua** (cadangan) → ganti password sesuai kebijakan.
+3. **Setiap admin** (super admin dulu) membuka `/staff/keamanan` → daftarkan autentikator → **daftarkan perangkat kedua** (cadangan) → ganti password sesuai kebijakan.
 4. Super admin membuka panel "Penegakan untuk semua admin". Tabel harus menunjukkan semua admin: perangkat ≥ 1 dan password ok. Klik **Aktifkan MFA wajib** (2 kali klik). Sistem menolak otomatis bila ada admin aktif tanpa faktor terverifikasi, atau bila sesi pemanggil belum aal2.
-5. Verifikasi: login admin dari jendela privat tanpa MFA → `/admin` mengarah ke `/admin-keamanan`; data admin tidak terbaca.
+5. Verifikasi: login admin dari jendela privat tanpa MFA → `/staff` mengarah ke `/staff/keamanan`; data admin tidak terbaca.
 6. Setelah stabil: aktifkan **kebijakan password wajib** (butuh semua admin sudah mengganti password).
 
 ## Admin baru setelah penegakan aktif

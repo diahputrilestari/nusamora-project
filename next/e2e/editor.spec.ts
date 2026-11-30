@@ -155,8 +155,10 @@ test("halaman privat yang tidak ada mengembalikan HTTP 404 sungguhan (tanpa soft
   expect((await request.get("/pembayaran?order_id=NM-PAID-0001", { maxRedirects: 0 })).status()).toBe(307);
 });
 
-test("pelanggan biasa membuka /admin -> HTTP 404 (keberadaan admin tidak dikonfirmasi)", async ({ page }) => {
+test("pelanggan biasa membuka /staff (dan /admin lama) -> HTTP 404 (keberadaan admin tidak dikonfirmasi)", async ({ page }) => {
   await login(page);
+  expect((await page.goto("/staff"))?.status()).toBe(404);
+  expect((await page.goto("/staff/keamanan"))?.status()).toBe(404);
   expect((await page.goto("/admin"))?.status()).toBe(404);
   expect((await page.goto("/en/admin"))?.status()).toBe(404);
 });

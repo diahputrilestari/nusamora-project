@@ -36,7 +36,7 @@ test("locale tidak valid tidak dianggap locale; slug 2 huruf tidak mungkin (min 
 });
 
 test("nama rute tercadang tidak pernah menjadi slug undangan", () => {
-  for (const seg of ["masuk", "akun", "konten", "assets", "api", "cari-teman", "admin-keamanan", "account", "checkout"]) {
+  for (const seg of ["masuk", "akun", "konten", "assets", "api", "cari-teman", "admin-keamanan", "account", "checkout", "staff"]) {
     assert.deepEqual(resolvePath(`/${seg}`), { kind: "not-found", locale: "id", reason: "reserved" }, seg);
   }
   assert.ok(isReservedSegment("PAKET"));
