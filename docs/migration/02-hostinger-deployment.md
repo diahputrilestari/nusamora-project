@@ -80,3 +80,9 @@ Next.js menulis ke stdout/stderr; lihat log di dashboard Node.js Hostinger. Jang
 - Bila paket Anda **tidak punya menu Node.js**: upgrade ke Business/Cloud Startup (masih Hostinger). VPS hanya dipertimbangkan bila batas RAM/CPU terbukti tidak cukup, dan hanya setelah persetujuan Anda.
 - *Cold start* on-demand: halaman publik penting dapat dibuat statis/ISR di Tahap 2; pemantau uptime berkala (health check) menjaga proses tetap hangat.
 - Batas RAM paket kecil dapat membatasi `next build`; bila build gagal karena memori, bangun di GitHub Actions dan unggah hasil `standalone`.
+
+## Catatan: mengubah env di hPanel
+
+Tombol "Terapkan perubahan" pada Variabel environment memicu build ulang dari *sumber deploy sebelumnya* yang hanya berisi
+root directory `next/`, sehingga prebuild gagal (`Sumber ../assets tidak ada`). Situs live tetap memakai deploy lama.
+Setelah mengubah env, picu deploy baru dari git (push commit apa pun ke `rebuild/app`), yang mengambil seluruh repo.
