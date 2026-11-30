@@ -348,7 +348,7 @@
   var TXM = [["Pending", "Menunggu"], ["Settlement", "Lunas"], ["Capture + fraud accept", "Lunas"], ["Capture + fraud challenge", "Tetap menunggu keputusan fraud"], ["Expire", "Gagal (kedaluwarsa)"], ["Cancel", "Dibatalkan"], ["Deny / Failure", "Gagal"], ["Refund / Chargeback", "Refund"]];
   var TXE = { applied: ["Diterapkan", "ok"], duplicate: ["Duplikat", ""], ignored: ["Diabaikan", ""], amount_mismatch: ["Jumlah tidak cocok", "bad"], order_tidak_ditemukan: ["Order tidak ditemukan", "bad"] };
   var TXS = { webhook: "Webhook Midtrans", sync: "Sinkronisasi API", user: "Pelanggan", system: "Sistem" };
-  var TXERR = { belum_lunas: "Refund hanya bisa diajukan untuk pembayaran yang sudah lunas menurut Midtrans.", pembayaran_tidak_ada: "Invoice ini belum punya data pembayaran Midtrans.", alasan_terlalu_pendek: "Alasan minimal 5 karakter.", refund_sudah_diajukan: "Sudah ada refund yang menunggu keputusan.", sudah_diputuskan: "Refund ini sudah diputuskan.", alasan_penolakan_kosong: "Isi alasan penolakan.", metode_belum_dipilih: "Pilih metode pengembalian dana.", bukti_belum_ada: "Isi tautan bukti atau catatan bukti.", bukti_url_tidak_valid: "Tautan bukti harus diawali http:// atau https://.", catatan_kosong: "Catatan terlalu pendek." };
+  var TXERR = { bukan_pembayaran_manual: "Ini bukan pesanan pembayaran manual WhatsApp.", status_bukan_menunggu: "Pesanan ini tidak lagi menunggu pembayaran (sudah lunas, dibatalkan, atau kedaluwarsa).", catatan_wajib: "Isi catatan verifikasi 5-300 karakter (bank, tanggal, nama pengirim, nominal).", akses_ditolak: "Anda tidak punya izin memverifikasi pembayaran.", belum_lunas: "Refund hanya bisa diajukan untuk pembayaran yang sudah lunas menurut Midtrans.", pembayaran_tidak_ada: "Invoice ini belum punya data pembayaran Midtrans.", alasan_terlalu_pendek: "Alasan minimal 5 karakter.", refund_sudah_diajukan: "Sudah ada refund yang menunggu keputusan.", sudah_diputuskan: "Refund ini sudah diputuskan.", alasan_penolakan_kosong: "Isi alasan penolakan.", metode_belum_dipilih: "Pilih metode pengembalian dana.", bukti_belum_ada: "Isi tautan bukti atau catatan bukti.", bukti_url_tidak_valid: "Tautan bukti harus diawali http:// atau https://.", catatan_kosong: "Catatan terlalu pendek." };
   function txRes(r) { if (r.error) return r; if (r.data && r.data.error) return { error: { message: TXERR[r.data.error] || r.data.error } }; return r; }
   function txDone(okMsg, reload) { return function (r) { if (r && r.error) { var m = r.error.message || ""; var known = Object.keys(TXERR).some(function (k) { return TXERR[k] === m; }); if (known) toast(m, "bad"); else fail(r.error, "Tindakan gagal"); return; } toast(okMsg, "ok"); reload(); }; }
   function mtLbl(s) { return s ? lbl(MTX, s) : "-"; }
@@ -401,7 +401,8 @@
     }
     function draw() {
       var iv = D.invoice, p = D.payment, cu = D.customer || {}, inv = D.invitation, rf = D.refunds || [], open = rf.filter(function (x) { return x.status === "diajukan"; })[0], b = "";
-      if (canW && p) b += '<button class="btn" type="button" data-sync>Sinkronkan dengan Midtrans</button>';
+      if (canW && p && p.status === "pending") b += '<button class="btn" type="button" data-mv>Verifikasi pembayaran manual (WhatsApp)</button>';
+      if (canW && p) b += '<button class="btn' + (p.status === "pending" ? " o" : "") + '" type="button" data-sync>Sinkronkan dengan Midtrans</button>';
       if (canW && p && p.status === "paid" && !open) b += '<button class="btn o bad" type="button" data-rf>Ajukan refund</button>';
       if (canW) b += '<button class="btn o" type="button" data-nt>Tambah catatan</button>';
       var map = p && p.midtrans_status ? mtLbl(p.midtrans_status) + " &rarr; " + (MTX[p.midtrans_status] || ["", "belum dikenali"])[1] : "-";
@@ -422,13 +423,20 @@
       })) : '<p class="sub">Belum ada perubahan status.</p>';
       root.innerHTML = back + '<div class="card dhead"><div><h2>' + esc(iv.number) + '</h2><p class="sub">' + esc(iv.description) + '</p><div>' + badge(iv.status) + '</div></div><div class="btns">' + b + "</div></div>" + warn +
         '<div class="stats">' + stat("Jumlah", rp(iv.amount)) + stat("Status Midtrans", p ? esc(mtLbl(p.midtrans_status)) : "-") + stat("Metode", p ? esc(p.payment_type || "-") : "-") + stat("Dibayar", p ? dt(p.paid_at) : dt(iv.paid_at)) + "</div>" +
-        '<div class="card"><div class="sect"><h3>Pembayaran Midtrans</h3>' + payHtml + (p ? '<p class="sub" style="margin-top:10px">Status lunas hanya berubah dari Midtrans (webhook atau tombol sinkronisasi yang memeriksa langsung ke Midtrans). Admin tidak dapat menandai lunas secara manual.</p>' : "") + "</div></div>" +
+        '<div class="card"><div class="sect"><h3>Pembayaran Midtrans</h3>' + payHtml + (p ? '<p class="sub" style="margin-top:10px">Status lunas berubah dari Midtrans (webhook atau sinkronisasi), atau untuk pesanan manual WhatsApp lewat tombol verifikasi setelah dana masuk (tercatat di riwayat).</p>' : "") + "</div></div>" +
         '<div class="card"><div class="sect"><h3>Pelanggan &amp; undangan</h3>' + kvs([["Pelanggan", esc(cu.full_name || "-")], ["Email", esc(cu.email || "-")], ["WhatsApp", esc(cu.whatsapp || "-")], ["Undangan", inv ? esc(inv.title) + " " + badge(inv.status) : "-"], ["Masa aktif undangan", inv ? dt(inv.expires_at) : "-"]]) + "</div></div>" +
         '<div class="card"><div class="sect"><h3>Refund</h3>' + rfHtml + '<p class="sub" style="margin-top:10px">Pengembalian dana dilakukan di luar sistem ini (dashboard Midtrans atau transfer). Di sini hanya dicatat beserta alasan dan buktinya.</p></div></div>' +
         '<div class="card"><div class="sect"><h3>Riwayat webhook &amp; sinkronisasi</h3>' + evHtml + "</div></div>" +
         '<div class="card"><div class="sect"><h3>Riwayat perubahan status</h3>' + hsHtml + "</div></div>" +
         '<div class="card"><div class="sect"><h3>Pemetaan status Midtrans</h3>' + tbl([["Status Midtrans"], ["Status internal"]], TXM.map(function (m) { return "<tr><td>" + esc(m[0]) + "</td><td>" + esc(m[1]) + "</td></tr>"; })) + "</div></div>";
       var sb_ = $("[data-sync]", root); if (sb_) sb_.onclick = sync;
+      /* Pembayaran manual WhatsApp (sementara): hanya setelah dana benar-benar masuk ke rekening. Server memeriksa izin, metode, status,
+         dan menjalankan proses lunas yang sama dengan Midtrans (backend/manual-whatsapp-payment.sql). */
+      var mv = $("[data-mv]", root); if (mv) mv.onclick = function () {
+        openForm({ fields: [{ k: "note", l: "Catatan verifikasi", t: "textarea", req: 1, full: 1, max: 300, help: "Wajib: bank, tanggal, nama pengirim, nominal " + rp(iv.amount) + ". Tandai lunas HANYA setelah dana terlihat di mutasi rekening." }],
+          title: function () { return "Verifikasi pembayaran manual"; },
+          custom: function (v) { return sb.rpc("admin_manual_verify", { p_order: p.order_id, p_note: v.note || "" }).then(txRes); } }, null, load, "Tandai lunas & aktifkan undangan");
+      };
       var rb = $("[data-rf]", root); if (rb) rb.onclick = function () { noteForm("Ajukan refund", 1, "Alasan refund (min. 5 karakter). Refund baru dicatat selesai setelah dana dikembalikan dan bukti diisi.", function (note) { return sb.rpc("admin_refund_request", { p_invoice: id, p_reason: note }).then(txRes); }, load); };
       var nb = $("[data-nt]", root); if (nb) nb.onclick = function () { noteForm("Tambah catatan", 1, "Catatan tersimpan di riwayat perubahan.", function (note) { return sb.rpc("admin_transaction_note", { p_invoice: id, p_note: note }).then(txRes); }, load); };
       $$("[data-rd]", root).forEach(function (x) {

@@ -50,6 +50,13 @@ jobs:
           for t in payment-go-live admin-plans admin-transactions admin-dashboard; do
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/$t.test.sql > /tmp/$t.log 2>&1 && echo "OK $t" || { echo "GAGAL $t"; tail -5 /tmp/$t.log; exit 1; }
           done
+      - name: SQL — pembayaran manual WhatsApp (diterapkan 2x = idempoten) + regresi pembayaran
+        run: |
+          for i in 1 2; do psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f backend/manual-whatsapp-payment.sql > /dev/null; done
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/manual-whatsapp-payment.test.sql 2>&1 | grep -E "LULUS|GAGAL|ERROR"; test ${PIPESTATUS[0]} -eq 0
+          for t in payment-go-live admin-plans admin-transactions; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/$t.test.sql > /tmp/$t.log 2>&1 && echo "OK $t (setelah manual)" || { echo "GAGAL $t"; tail -5 /tmp/$t.log; exit 1; }
+          done
       - name: SQL — slug tercadang (reserved-slugs.sql)
         run: |
           psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false); set role authenticated; select public.slug_available('register')->>'reason', public.slug_available('artikel')->>'reason', public.slug_available('undangan-dewi')->>'ok';" | tail -1 | tee /tmp/rs.txt

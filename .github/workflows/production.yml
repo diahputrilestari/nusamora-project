@@ -13,7 +13,8 @@ name: production
 # Fase:
 #   preflight  hanya baca: identitas project, prasyarat, status SQL, tabrakan slug, data, secrets fungsi (nama saja), setelan Auth
 #   backup     pg_dump (public + auth.users/identities/mfa_factors), verifikasi arsip, artefak terenkripsi (30 hari)
-#   migrate    backup + verifikasi DULU, lalu security-batch-a (langkah 1) -> payment-go-live -> reserved-slugs (masing-masing satu transaksi), lalu verifikasi hanya-baca
+#   migrate    backup + verifikasi DULU, lalu security-batch-a (langkah 1) -> payment-go-live -> reserved-slugs -> manual-whatsapp-payment
+#              (masing-masing satu transaksi, semuanya idempoten), lalu verifikasi hanya-baca
 #   functions  RATE_LIMIT_SALT (dibuat hanya bila belum ada), ALLOWED_ORIGINS, deploy guest-submit, uji CORS + respons
 #   auth       Site URL + Redirect URLs (callback Next), cek CAPTCHA mati dan template email tanpa localhost/domain sementara
 #   verify     hanya baca: ringkasan akhir semua perubahan di atas
@@ -143,7 +144,7 @@ jobs:
       - name: "[migrate] SQL production berurutan (masing-masing satu transaksi; berhenti di galat pertama)"
         if: inputs.phase == 'migrate'
         run: |
-          for f in security-batch-a payment-go-live reserved-slugs; do
+          for f in security-batch-a payment-go-live reserved-slugs manual-whatsapp-payment; do
             echo "== $f"
             rc=0; psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "backend/$f.sql" > "$RUNNER_TEMP/$f.log" 2>&1 || rc=$?
             grep -vE "NOTICE" "$RUNNER_TEMP/$f.log" | sed -E 's#postgres(ql)?://[^ ]*#<disamarkan>#g' | head -20 || true
@@ -160,6 +161,7 @@ jobs:
           q "select 'submit_rsvp lama (vanilla) masih ada='||(to_regprocedure('public.submit_rsvp(text,text,text,integer,text)') is not null)||', anon boleh='||has_function_privilege('anon','public.submit_rsvp(text,text,text,integer,text)','EXECUTE')"
           q "select 'payment_live_since dikenal='||public.app_setting_known('payment_live_since')||', diset='||exists(select 1 from public.app_settings where key='payment_live_since')"
           q "select 'slug_available mencadangkan editor-3d='||(position('editor-3d' in pg_get_functiondef('public.slug_available(text)'::regprocedure))>0)"
+          q "select 'pembayaran manual WhatsApp: request_manual_payment='||(to_regprocedure('public.request_manual_payment(uuid,text)') is not null)||' admin_manual_verify='||(to_regprocedure('public.admin_manual_verify(text,text)') is not null)||' penjaga='||exists(select 1 from pg_trigger where tgname='payments_method_guard')"
 
       # ------------------------------------------------------------------ Edge Function guest-submit
       - name: "[functions] Secrets fungsi + deploy guest-submit (fungsi pembayaran TIDAK diubah)"

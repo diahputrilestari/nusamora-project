@@ -53,6 +53,9 @@ for (const f of ["admin.html", "admin-keamanan.html", "editor.html"]) {
 const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+// Nomor WhatsApp pembayaran manual (sementara). Kosong = pembayaran lewat Midtrans. Hanya digit, format 62xxxxxxxxx.
+const payWa = (process.env.NEXT_PUBLIC_PAYMENT_WHATSAPP ?? "").replace(/\D/g, "");
+if (payWa && !/^62\d{8,13}$/.test(payWa)) { console.error("[sync-legacy-assets] NEXT_PUBLIC_PAYMENT_WHATSAPP harus berformat 62xxxxxxxxx."); process.exit(1); }
 if (key && /service_role|sb_secret_/.test(key)) { console.error("[sync-legacy-assets] Kunci bukan anon/publishable. Dihentikan."); process.exit(1); }
 
 writeFileSync(join("public", "assets", "config.js"), `/* DIBUAT OTOMATIS saat build Next (scripts/sync-legacy-assets.mjs) dari env NEXT_PUBLIC_*. Jangan diedit.
@@ -60,7 +63,7 @@ writeFileSync(join("public", "assets", "config.js"), `/* DIBUAT OTOMATIS saat bu
 (function (w) {
   "use strict";
   var URL_ = ${JSON.stringify(url)}, KEY = ${JSON.stringify(key)};
-  w.NM_CONFIG = { SUPABASE_URL: URL_, SUPABASE_ANON_KEY: KEY, ANALYTICS_ON: false, GA4_ID: "", SITE_URL: ${JSON.stringify(site)}, LOGIN_PATH: "/login" };
+  w.NM_CONFIG = { SUPABASE_URL: URL_, SUPABASE_ANON_KEY: KEY, ANALYTICS_ON: false, GA4_ID: "", SITE_URL: ${JSON.stringify(site)}, LOGIN_PATH: "/login", PAYMENT_WHATSAPP: ${JSON.stringify(payWa)} };
 
   /* Jembatan sesi: aplikasi Next menyimpan sesi Supabase di COOKIE (@supabase/ssr: nama sb-<ref>-auth-token, nilai
      "base64-" + base64url(JSON), dipecah .0/.1/... bila > 3180 karakter). Mesin vanilla membaca localStorage.

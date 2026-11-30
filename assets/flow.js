@@ -801,9 +801,28 @@
     if (miss.length) { dlg('<h2>Lengkapi data undangan</h2><p class="sub">Data berikut wajib diisi sebelum Anda dapat lanjut ke checkout.</p>' + missingHtml(miss, inv) + '<div class="acts"><button class="btn o" type="button" data-x>Tutup</button><a class="btn" href="/editor?id=' + encodeURIComponent(inv.id) + '">Lengkapi di editor</a></div>'); return; }
     if (!p) { dlg('<h2>Ringkasan pesanan</h2><p class="sub">Data paket belum dapat dimuat. Muat ulang halaman lalu coba lagi.</p><div class="acts"><button class="btn o" type="button" data-x>Tutup</button></div>'); return; }
     var e = dlg('<h2>Checkout</h2><p class="sub">Periksa pesanan Anda sebelum membayar. Undangan belum dipublikasikan dan baru aktif setelah pembayaran kami verifikasi.</p><div class="ord"><span class="pkchip"><i>' + PK[x.pkg].icon + "</i>Paket " + PK[x.pkg].name + "</span><b>" + PK[x.pkg].kind + "</b><ul>" + PK[x.pkg].feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul></div>" +
-      '<dl class="sum"><div><dt>Undangan</dt><dd>' + esc(inv.title) + "</dd></div><div><dt>Template</dt><dd>" + esc(x.tpl ? x.tpl.name : inv.template_id) + "</dd></div><div><dt>Link undangan</dt><dd>nusamora.com/" + esc(inv.slug) + "</dd></div><div><dt>Masa aktif</dt><dd>" + p.duration_days + " hari, hingga " + esc(fdate(Date.now() + p.duration_days * 864e5)) + "</dd></div><div><dt>Harga paket</dt><dd>" + rp(p.base_price || p.price) + '</dd></div>' + (p.base_price && p.base_price > p.price ? "<div><dt>Promo " + esc(p.discount ? p.discount.name : "") + "</dt><dd>-" + rp(p.base_price - p.price) + "</dd></div>" : "") + '<div class="tot"><dt>Total</dt><dd>' + rp(p.price) + '</dd></div></dl><p class="fine">Harga final dihitung server saat pembayaran dibuat. Pembayaran diproses aman oleh Midtrans.</p><div class="err" id="pe" role="alert"></div><div class="acts"><button class="btn o" type="button" data-x>Kembali ke preview</button><button class="btn" type="button" id="pay-go">Bayar ' + rp(p.price) + "</button></div>", "wide");
+      '<dl class="sum"><div><dt>Undangan</dt><dd>' + esc(inv.title) + "</dd></div><div><dt>Template</dt><dd>" + esc(x.tpl ? x.tpl.name : inv.template_id) + "</dd></div><div><dt>Link undangan</dt><dd>nusamora.com/" + esc(inv.slug) + "</dd></div><div><dt>Masa aktif</dt><dd>" + p.duration_days + " hari, hingga " + esc(fdate(Date.now() + p.duration_days * 864e5)) + "</dd></div><div><dt>Harga paket</dt><dd>" + rp(p.base_price || p.price) + '</dd></div>' + (p.base_price && p.base_price > p.price ? "<div><dt>Promo " + esc(p.discount ? p.discount.name : "") + "</dt><dd>-" + rp(p.base_price - p.price) + "</dd></div>" : "") + '<div class="tot"><dt>Total</dt><dd>' + rp(p.price) + '</dd></div></dl><p class="fine">' + (MANUAL_PAY ? "Harga final dihitung server saat pesanan dibuat. Pembayaran sementara dilayani lewat WhatsApp resmi NusaMora; undangan aktif setelah pembayaran kami verifikasi." : "Harga final dihitung server saat pembayaran dibuat. Pembayaran diproses aman oleh Midtrans.") + '</p><div class="err" id="pe" role="alert"></div><div class="acts"><button class="btn o" type="button" data-x>Kembali ke preview</button><button class="btn" type="button" id="pay-go">' + (MANUAL_PAY ? "Pesan &amp; bayar via WhatsApp" : "Bayar " + rp(p.price)) + "</button></div>", "wide");
     $("#pay-go", e).addEventListener("click", function () {
       var b = this, er = $("#pe", e); b.disabled = true; b.innerHTML = '<i class="spin"></i> Menyiapkan pembayaran...'; er.textContent = "";
+      if (MANUAL_PAY) {
+        sb.rpc("request_manual_payment", { p_invitation: inv.id, p_plan: x.pkg }).then(function (r) {
+          var o = r.data || {}, m = r.error ? { message: "Pesanan belum dapat dibuat. Coba lagi." } : o;
+          if (!r.error && o.ok) {
+            o.slug = inv.slug; o.title = o.title || inv.title;
+            e.innerHTML = '<h2>Pesanan dibuat</h2><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora. Kirim pesan yang sudah kami siapkan, ikuti instruksi pembayaran dari tim kami, lalu kirim bukti transfer di chat yang sama. Undangan aktif setelah pembayaran diverifikasi.</p>' +
+              '<dl class="sum"><div><dt>No. pesanan</dt><dd>' + esc(o.order_id) + '</dd></div><div><dt>Paket</dt><dd>' + esc(o.plan_name || "") + '</dd></div><div class="tot"><dt>Total</dt><dd>' + rp(o.amount) + "</dd></div></dl>" +
+              '<p class="fine">Batas pembayaran: ' + esc(fdate(o.expires_at)) + ". Pembayaran hanya melalui nomor WhatsApp resmi yang tertera di tombol ini.</p>" +
+              '<div class="acts"><a class="btn o" href="/pembayaran?order_id=' + encodeURIComponent(o.order_id) + '">Lihat status pesanan</a><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink(o)) + '">Bayar via WhatsApp</a></div>';
+            return;
+          }
+          b.disabled = false; b.innerHTML = "Pesan &amp; bayar via WhatsApp";
+          if (m.error === "data_belum_lengkap" && m.missing) { e.innerHTML = '<h2>Lengkapi data undangan</h2><p class="sub">Data berikut wajib diisi.</p>' + missingHtml(m.missing, inv) + '<div class="acts"><button class="btn o" type="button" data-x>Tutup</button><a class="btn" href="/editor?id=' + encodeURIComponent(inv.id) + '">Lengkapi di editor</a></div>'; return; }
+          if (m.error === "sudah_aktif") { er.innerHTML = 'Undangan ini sudah aktif. <a href="/akun#undangan">Buka dashboard</a>'; return; }
+          if (m.error === "pembayaran_midtrans_berjalan") { er.textContent = "Masih ada pembayaran lama yang berjalan untuk undangan ini. Batalkan dulu dari editor, lalu pesan lagi."; return; }
+          er.textContent = { akun_ditangguhkan: "Akun Anda sedang ditangguhkan. Hubungi NusaMora.", tidak_dapat_dipublikasi: "Undangan ini tidak dapat dipublikasikan.", paket_tidak_valid: "Paket tidak tersedia.", tidak_ditemukan: "Undangan tidak ditemukan." }[m.error] || m.message || "Terjadi kendala. Coba lagi.";
+        });
+        return;
+      }
       checkout({ invitation_id: inv.id, plan_id: x.pkg }).then(function (r) {
         if (r.data) { location.href = r.data.redirect_url; return; }
         b.disabled = false; b.textContent = "Bayar " + rp(p.price); var m = r.err || {};
@@ -815,6 +834,15 @@
   }
 
   /* ================= PUBLIKASI & PEMBAYARAN ================= */
+  /* Pembayaran manual via WhatsApp (sementara, selama review payment gateway). Aktif bila NM_CONFIG.PAYMENT_WHATSAPP berisi
+     nomor 62xxxxxxxx (diisi dari env build NEXT_PUBLIC_PAYMENT_WHATSAPP). Pesanan & harga tetap dibuat server
+     (request_manual_payment); status lunas hanya diubah admin setelah dana masuk. WhatsApp hanya saluran kontak. */
+  var WA_PAY = String(C.PAYMENT_WHATSAPP || "").replace(/\D/g, ""), MANUAL_PAY = /^62\d{8,13}$/.test(WA_PAY);
+  function waPayLink(o) {
+    var t = "Halo NusaMora, saya ingin menyelesaikan pembayaran undangan.\n\nNo. pesanan: " + o.order_id + "\nUndangan: " + (o.title || "-") + (o.slug ? " (nusamora.com/" + o.slug + ")" : "") +
+      "\nPaket: " + (o.plan_name || o.plan_id || "-") + "\nTotal: " + rp(o.amount) + "\n\nMohon info rekening/cara pembayarannya. Terima kasih.";
+    return "https://wa.me/" + WA_PAY + "?text=" + encodeURIComponent(t);
+  }
   var EXP = { "2d": "Undangan digital 2D", "3d": "Undangan 3D cinematic", "live": "Undangan 3D + Live Guest" };
   function fdate(x, long) { if (!x) return "-"; var dt = new Date(x); return isNaN(dt) ? "-" : dt.toLocaleDateString("id-ID", long ? { weekday: "long", day: "numeric", month: "long", year: "numeric" } : { day: "numeric", month: "long", year: "numeric" }); }
   function copyText(t, btn) { var done = function () { if (btn) { var o = btn.textContent; btn.textContent = "Tersalin"; setTimeout(function () { btn.textContent = o; }, 1800); } }; try { navigator.clipboard.writeText(t).then(done, function () { toast("Salin manual: " + t); }); } catch (e) { toast("Salin manual: " + t); } }
@@ -844,6 +872,7 @@
   function goPayNow(inv) {
     sb.from("payments").select("order_id,redirect_url,status").eq("invitation_id", inv.id).eq("status", "pending").maybeSingle().then(function (r) {
       if (r.data && r.data.redirect_url) { location.href = r.data.redirect_url; return; }
+      if (r.data && r.data.order_id) { location.href = "/pembayaran?order_id=" + encodeURIComponent(r.data.order_id); return; }
       toast("Data pembayaran tidak ditemukan. Batalkan lalu lanjut ke checkout ulang.", "bad");
     });
   }
@@ -872,6 +901,14 @@
         var c = $("#cpy"); if (c) c.onclick = function () { copyText(c.dataset.u, c); }; return;
       }
       if (p.status === "pending") {
+        if (!p.redirect_url && MANUAL_PAY) {
+          stop = true;
+          shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora dan kirim bukti transfer di chat. Undangan aktif setelah pembayaran diverifikasi tim kami; muat ulang halaman ini untuk melihat status terbaru.</p>' + rows(p) +
+            '<dl class="sum"><div><dt>No. pesanan</dt><dd>' + esc(p.order_id) + "</dd></div></dl>" + '<p class="fine">Batas pembayaran: ' + esc(fdate(p.expires_at)) + " " + esc(new Date(p.expires_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })) + "</p>" +
+            '<div class="acts"><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink({ order_id: p.order_id, title: inv.title, slug: inv.slug, plan_name: p.plan_name, amount: p.amount })) + '">Bayar via WhatsApp</a><button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pesanan</button></div>');
+          $("#chk").onclick = function () { this.disabled = true; this.textContent = "Memeriksa..."; load(); };
+          $("#cnl").onclick = function () { var b = this; if (!confirm("Batalkan pesanan ini? Jangan batalkan bila Anda sudah transfer.")) return; b.disabled = true; b.textContent = "Membatalkan..."; sb.functions.invoke("midtrans-checkout", { body: { action: "cancel", order_id: order } }).then(function () { load(); }); }; return;
+        }
         shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Kami menunggu konfirmasi dari Midtrans. Halaman ini diperbarui otomatis. Jika Anda sudah membayar, status berubah dalam beberapa saat.</p>' + rows(p) + '<p class="fine">Batas pembayaran: ' + esc(fdate(p.expires_at)) + " " + esc(new Date(p.expires_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })) + '</p><div class="acts">' + (p.redirect_url ? '<a class="btn" href="' + esc(p.redirect_url) + '">Lanjutkan pembayaran</a>' : "") + '<button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pembayaran</button></div>');
         $("#chk").onclick = function () { this.disabled = true; this.textContent = "Memeriksa..."; tries = 0; stop = false; syncThenLoad(true); };
         $("#cnl").onclick = function () { var b = this; b.disabled = true; b.textContent = "Membatalkan..."; sb.functions.invoke("midtrans-checkout", { body: { action: "cancel", order_id: order } }).then(function () { load(); }); }; return;
@@ -887,7 +924,7 @@
       }, function () { shell(icon("bad") + '<h1>Tidak bisa terhubung</h1><p class="sub">Periksa koneksi internet lalu muat ulang halaman.</p>'); });
     }
     // status resmi selalu diverifikasi server ke Midtrans (webhook tetap sumber utama); frontend hanya membaca hasilnya
-    function syncThenLoad(force) { if (!force) return load(); synced++; sb.functions.invoke("midtrans-sync", { body: { order_id: order } }).then(load, load); }
+    function syncThenLoad(force) { if (!force || MANUAL_PAY) return load(); synced++; sb.functions.invoke("midtrans-sync", { body: { order_id: order } }).then(load, load); }
     shell('<div class="sk h4"></div>'); syncThenLoad(true);
   }
 
