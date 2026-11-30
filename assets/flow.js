@@ -301,14 +301,22 @@
   function merge(a, b) { var o = JSON.parse(JSON.stringify(a)); Object.keys(b || {}).forEach(function (k) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && o[k] && typeof o[k] === "object" && !Array.isArray(o[k])) o[k] = merge(o[k], b[k]); else if (b[k] != null) o[k] = b[k]; }); return o; }
   function get(o, p) { return p.split(".").reduce(function (x, k) { return x && x[k]; }, o); }
   function set(o, p, v) { var ks = p.split("."), last = ks.pop(), t = ks.reduce(function (x, k) { return x[k] || (x[k] = {}); }, o); t[last] = v; }
+  /* Template 3D/Live tanpa daftar scene di capabilities (mis. Signature adat/Royal, hanya satu tampilan bawaan tema) tetap wajib punya
+     scene.preset di server (publish_issues). Nilai "tema" = pakai tampilan bawaan tema; renderer tidak membacanya. Tanpa ini pesanan
+     macet di "Scene 3D" dan editor tidak punya kolom untuk memperbaikinya. */
+  var SCENE_THEME = "tema";
   function pkgDefaults(pkg, caps) {
     var f = function (a, def) { var i = ids(a); return i.length ? i[0] : def; };
     if (pkg === "essential") return { design2d: { palette: f(caps.palettes, "lavender"), font: f(caps.fonts, "romantic"), accent: "" }, texts: { opening: "", quote: "", closing: "" }, sections: { gallery: true, map: true } };
-    if (pkg === "signature") return { scene: { preset: f(caps.scenes, ""), objects: ids(caps.objects).slice(0, 2) }, camera: { path: f(caps.camera, "orbit"), speed: 5 }, anim: { intro: f(caps.intro, "fade"), particles: f(caps.particles, "none"), intensity: 5 }, cinematic: { title: "", subtitle: "", letterbox: true, grade: f(caps.grades, "warm") } };
-    if (pkg === "luxe") { var ar = {}; ids(caps.areas).forEach(function (a) { ar[a] = true; }); return { scene: { preset: f(caps.scenes, "") }, venue: { areas: ar, decorations: ids(caps.decorations).slice(0, 2) }, live: { avatars: ids(caps.avatars), allowSelect: true, greeting: "", avatarLimit: 0, rsvpMax: 2 }, features: { livechat: true, photobooth: true, gallery: true, video: false, games: false } }; }
+    if (pkg === "signature") return { scene: { preset: f(caps.scenes, SCENE_THEME), objects: ids(caps.objects).slice(0, 2) }, camera: { path: f(caps.camera, "orbit"), speed: 5 }, anim: { intro: f(caps.intro, "fade"), particles: f(caps.particles, "none"), intensity: 5 }, cinematic: { title: "", subtitle: "", letterbox: true, grade: f(caps.grades, "warm") } };
+    if (pkg === "luxe") { var ar = {}; ids(caps.areas).forEach(function (a) { ar[a] = true; }); return { scene: { preset: f(caps.scenes, SCENE_THEME) }, venue: { areas: ar, decorations: ids(caps.decorations).slice(0, 2) }, live: { avatars: ids(caps.avatars), allowSelect: true, greeting: "", avatarLimit: 0, rsvpMax: 2 }, features: { livechat: true, photobooth: true, gallery: true, video: false, games: false } }; }
     return {};
   }
-  function fullContent(pkg, caps, saved) { return merge(merge(DEF, pkgDefaults(pkg, caps || {})), saved || {}); }
+  function fullContent(pkg, caps, saved) {
+    var c = merge(merge(DEF, pkgDefaults(pkg, caps || {})), saved || {});
+    if ((pkg === "signature" || pkg === "luxe") && c.scene && !c.scene.preset) c.scene.preset = ids((caps || {}).scenes)[0] || SCENE_THEME; /* "" tersimpan lama diperbaiki */
+    return c;
+  }
   function pickKeys(pkg, c) { var o = {}; COMMON_KEYS.concat(PKEYS[pkg] || []).forEach(function (k) { if (c[k] !== undefined) o[k] = c[k]; }); return o; }
   function extraChecks(pkg, c) {
     if (pkg === "essential") return [["Tema undangan", !!(get(c, "design2d.theme") || get(c, "design2d.palette"))]];
@@ -673,6 +681,8 @@
     progress(); lpDraw();
     (function () { var hm = (location.hash || "").match(/^#s-(\w+)/); if (hm && secIds.indexOf(hm[1]) > -1) { setOpen(hm[1]); return; } var first = secIds.filter(function (k) { var st = secStat(k); return st && st[0] < st[1]; })[0] || secIds[0]; setOpen(first); })();
     if (restored) { save(true); toast("Perubahan terakhir yang belum tersimpan sudah dipulihkan dari perangkat ini."); }
+    /* Undangan lama yang belum pernah menyimpan pilihan bawaan wajib (scene 3D / warna 2D): simpan sekali supaya checkout tidak menolak "Scene 3D"/"Warna undangan". */
+    else if (!locked && ((pkg === "signature" || pkg === "luxe") ? !get(inv.content || {}, "scene.preset") : pkg === "essential" ? !get(inv.content || {}, "design2d.palette") : false)) save(true);
     gallery(); setSv("ok", "Tersimpan");
     // draft baru belum punya nilai bawaan paket di database: simpan sekali agar validasi publikasi server melihatnya
     var sv0 = inv.content || {}; if (!locked && inv.status === "draft" && (PKEYS[pkg] || []).some(function (k) { return sv0[k] === undefined; })) save(true);
