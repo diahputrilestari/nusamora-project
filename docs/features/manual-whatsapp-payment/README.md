@@ -30,3 +30,18 @@ Tiap pesanan manual **baru** mendapat kode acak 1–999 yang **dikurangkan** dar
 
 ### Catatan wajib
 Pesanan baru dengan kode hanya bisa diverifikasi lewat UI admin versi baru (`admin.js?v=18`) atau RPC dengan `p_received`. Bila UI lama masih ter-cache di browser admin, muat ulang paksa.
+
+## Rekening bank, bukti transfer, dan "Saya sudah bayar" (perpanjangan 48 jam)
+
+Alur: **Lanjut ke pembayaran** di checkout -> halaman `/pembayaran?order_id=...` menampilkan bank, nomor rekening (tombol salin), atas nama, dan **nominal transfer** (tagihan dikurangi kode unik). Pembeli **wajib** mengunggah bukti (gambar, dikecilkan di browser maksimal 1600 px, JPEG, maksimal 2 MB) lalu menekan **Saya sudah bayar**.
+
+- Klaim pertama memperpanjang batas bayar menjadi 48 jam (`greatest(expires_at, now()+48 jam)`); klaim berikutnya (ganti bukti) tidak memperpanjang lagi.
+- Klaim **tidak pernah** menandai lunas. Hanya admin (`admin_manual_verify`) setelah dana terlihat di mutasi bank.
+- Rekening disimpan di tabel `manual_payment_account` (satu baris, tanpa akses langsung klien) dan diisi lewat Admin -> Transaksi -> **Verifikasi manual** -> Isi rekening. Tidak ada rekening di kode. Bila kosong, pembeli melihat tampilan WhatsApp lama.
+- Bukti disimpan di bucket privat `payment-proofs` (path `<uid>/<order_id>/<berkas>`); admin melihatnya lewat URL bertanda tangan 5 menit di detail invoice.
+- Antrean admin: tab **Verifikasi manual** (yang sudah menekan "Sudah bayar" di atas).
+- Pesanan yang sudah diklaim tidak menampilkan tombol batalkan di UI (server masih mengizinkan pembatalan).
+- Tidak ada notifikasi email/WhatsApp otomatis ke admin; pantau tab antrean.
+
+Urutan deploy: push UI dulu (cadangan WhatsApp otomatis bila fungsi belum ada), lalu jalankan migrasi production (`manual-whatsapp-payment.sql`, idempotent), lalu isi rekening.
+Rollback: lihat komentar rollback di akhir file SQL; bucket dan objek bukti tidak dihapus otomatis.

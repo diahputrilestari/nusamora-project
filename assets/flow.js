@@ -817,21 +817,14 @@
     if (miss.length) { dlg('<h2>Lengkapi data undangan</h2><p class="sub">Data berikut wajib diisi sebelum Anda dapat lanjut ke checkout.</p>' + missingHtml(miss, inv) + '<div class="acts"><button class="btn o" type="button" data-x>Tutup</button><a class="btn" href="/editor?id=' + encodeURIComponent(inv.id) + '">Lengkapi di editor</a></div>'); return; }
     if (!p) { dlg('<h2>Ringkasan pesanan</h2><p class="sub">Data paket belum dapat dimuat. Muat ulang halaman lalu coba lagi.</p><div class="acts"><button class="btn o" type="button" data-x>Tutup</button></div>'); return; }
     var e = dlg('<h2>Checkout</h2><p class="sub">Periksa pesanan Anda sebelum membayar. Undangan belum dipublikasikan dan baru aktif setelah pembayaran kami verifikasi.</p><div class="ord"><span class="pkchip"><i>' + PK[x.pkg].icon + "</i>Paket " + PK[x.pkg].name + "</span><b>" + PK[x.pkg].kind + "</b><ul>" + PK[x.pkg].feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul></div>" +
-      '<dl class="sum"><div><dt>Undangan</dt><dd>' + esc(inv.title) + "</dd></div><div><dt>Template</dt><dd>" + esc(x.tpl ? x.tpl.name : inv.template_id) + "</dd></div><div><dt>Link undangan</dt><dd>nusamora.com/" + esc(inv.slug) + "</dd></div><div><dt>Masa aktif</dt><dd>" + p.duration_days + " hari, hingga " + esc(fdate(Date.now() + p.duration_days * 864e5)) + "</dd></div><div><dt>Harga paket</dt><dd>" + rp(p.base_price || p.price) + '</dd></div>' + (p.base_price && p.base_price > p.price ? "<div><dt>Promo " + esc(p.discount ? p.discount.name : "") + "</dt><dd>-" + rp(p.base_price - p.price) + "</dd></div>" : "") + '<div class="tot"><dt>Total</dt><dd>' + rp(p.price) + '</dd></div></dl><p class="fine">' + (MANUAL_PAY ? "Harga final dihitung server saat pesanan dibuat. Pembayaran sementara dilayani lewat WhatsApp resmi NusaMora; undangan aktif setelah pembayaran kami verifikasi." : "Harga final dihitung server saat pembayaran dibuat. Pembayaran diproses aman oleh Midtrans.") + '</p><div class="err" id="pe" role="alert"></div><div class="acts"><button class="btn o" type="button" data-x>Kembali ke preview</button><button class="btn" type="button" id="pay-go">' + (MANUAL_PAY ? "Pesan &amp; bayar via WhatsApp" : "Bayar " + rp(p.price)) + "</button></div>", "wide");
+      '<dl class="sum"><div><dt>Undangan</dt><dd>' + esc(inv.title) + "</dd></div><div><dt>Template</dt><dd>" + esc(x.tpl ? x.tpl.name : inv.template_id) + "</dd></div><div><dt>Link undangan</dt><dd>nusamora.com/" + esc(inv.slug) + "</dd></div><div><dt>Masa aktif</dt><dd>" + p.duration_days + " hari, hingga " + esc(fdate(Date.now() + p.duration_days * 864e5)) + "</dd></div><div><dt>Harga paket</dt><dd>" + rp(p.base_price || p.price) + '</dd></div>' + (p.base_price && p.base_price > p.price ? "<div><dt>Promo " + esc(p.discount ? p.discount.name : "") + "</dt><dd>-" + rp(p.base_price - p.price) + "</dd></div>" : "") + '<div class="tot"><dt>Total</dt><dd>' + rp(p.price) + '</dd></div></dl><p class="fine">' + (MANUAL_PAY ? "Harga final dihitung server saat pesanan dibuat. Anda akan diarahkan ke halaman pembayaran berisi rekening tujuan dan nominal transfer. Undangan aktif setelah pembayaran kami verifikasi." : "Harga final dihitung server saat pembayaran dibuat. Pembayaran diproses aman oleh Midtrans.") + '</p><div class="err" id="pe" role="alert"></div><div class="acts"><button class="btn o" type="button" data-x>Kembali ke preview</button><button class="btn" type="button" id="pay-go">' + (MANUAL_PAY ? "Lanjut ke pembayaran" : "Bayar " + rp(p.price)) + "</button></div>", "wide");
     $("#pay-go", e).addEventListener("click", function () {
       var b = this, er = $("#pe", e); b.disabled = true; b.innerHTML = '<i class="spin"></i> Menyiapkan pembayaran...'; er.textContent = "";
       if (MANUAL_PAY) {
         sb.rpc("request_manual_payment", { p_invitation: inv.id, p_plan: x.pkg }).then(function (r) {
           var o = r.data || {}, m = r.error ? { message: "Pesanan belum dapat dibuat. Coba lagi." } : o;
-          if (!r.error && o.ok) {
-            o.slug = inv.slug; o.title = o.title || inv.title;
-            e.innerHTML = '<h2>Pesanan dibuat</h2><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora. Kirim pesan yang sudah kami siapkan dan ikuti instruksi pembayaran dari tim kami. Setelah transfer, kabari kami di chat yang sama (bukti transfer boleh dilampirkan). Undangan aktif setelah dana kami terima dan diverifikasi.</p>' +
-              '<dl class="sum"><div><dt>No. pesanan</dt><dd>' + esc(o.order_id) + '</dd></div><div><dt>Paket</dt><dd>' + esc(o.plan_name || "") + "</dd></div>" + (o.unique_code ? "" : '<div class="tot"><dt>Total</dt><dd>' + rp(o.amount) + "</dd></div>") + "</dl>" + transferRows(o) +
-              '<p class="fine">Batas pembayaran: ' + esc(fdate(o.expires_at)) + ". Pembayaran hanya melalui nomor WhatsApp resmi yang tertera di tombol ini.</p>" +
-              '<div class="acts"><a class="btn o" href="/pembayaran?order_id=' + encodeURIComponent(o.order_id) + '">Lihat status pesanan</a><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink(o)) + '">Bayar via WhatsApp</a></div>';
-            return;
-          }
-          b.disabled = false; b.innerHTML = "Pesan &amp; bayar via WhatsApp";
+          if (!r.error && o.ok) { location.href = "/pembayaran?order_id=" + encodeURIComponent(o.order_id); return; }   /* rekening + unggah bukti ada di halaman pembayaran */
+          b.disabled = false; b.innerHTML = "Lanjut ke pembayaran";
           if (m.error === "data_belum_lengkap" && m.missing) { e.innerHTML = '<h2>Lengkapi data undangan</h2><p class="sub">Data berikut wajib diisi.</p>' + missingHtml(m.missing, inv) + '<div class="acts"><button class="btn o" type="button" data-x>Tutup</button><a class="btn" href="/editor?id=' + encodeURIComponent(inv.id) + '">Lengkapi di editor</a></div>'; return; }
           if (m.error === "sudah_aktif") { er.innerHTML = 'Undangan ini sudah aktif. <a href="/akun#undangan">Buka dashboard</a>'; return; }
           if (m.error === "pembayaran_midtrans_berjalan") { er.textContent = "Masih ada pembayaran lama yang berjalan untuk undangan ini. Batalkan dulu dari editor, lalu pesan lagi."; return; }
@@ -927,13 +920,93 @@
           stop = true;
           var drawManual = function (mi) {
             var q = { order_id: p.order_id, title: inv.title, slug: inv.slug, plan_name: p.plan_name, amount: p.amount, unique_code: mi && mi.unique_code, transfer_amount: mi && mi.transfer_amount };
-            shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora dan kabari kami setelah transfer (bukti transfer boleh dilampirkan). Undangan aktif setelah dana kami terima dan diverifikasi; muat ulang halaman ini untuk melihat status terbaru.</p>' + (q.unique_code ? "" : rows(p)) +
-              '<dl class="sum">' + (q.unique_code ? '<div><dt>Invoice</dt><dd>' + esc(p.invoice_number || "-") + "</dd></div><div><dt>Paket</dt><dd>" + esc(p.plan_name) + " &middot; " + esc(EXP[p.experience] || "") + "</dd></div>" : "") + '<div><dt>No. pesanan</dt><dd>' + esc(p.order_id) + "</dd></div></dl>" + transferRows(q) + '<p class="fine">Batas pembayaran: ' + esc(fdate(p.expires_at)) + " " + esc(new Date(p.expires_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })) + "</p>" +
-              '<div class="acts"><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink(q)) + '">Bayar via WhatsApp</a><button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pesanan</button></div>');
-            $("#chk").onclick = function () { this.disabled = true; this.textContent = "Memeriksa..."; load(); };
-            $("#cnl").onclick = function () { var b = this; if (!confirm("Batalkan pesanan ini? Jangan batalkan bila Anda sudah transfer.")) return; b.disabled = true; b.textContent = "Membatalkan..."; sb.functions.invoke("midtrans-checkout", { body: { action: "cancel", order_id: order } }).then(function () { load(); }); };
+            var acc = mi && mi.account, claimed = !!(mi && mi.claimed_at), until = (mi && mi.expires_at) || p.expires_at;
+            var dl = function (x) { return esc(fdate(x)) + " " + esc(new Date(x).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })); };
+            var wa = '<a class="btn o" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink(q)) + '">' + (acc ? "Butuh bantuan? WhatsApp" : "Bayar via WhatsApp") + "</a>";
+            var info = '<dl class="sum"><div><dt>Invoice</dt><dd>' + esc(p.invoice_number || "-") + "</dd></div><div><dt>Paket</dt><dd>" + esc(p.plan_name) + " &middot; " + esc(EXP[p.experience] || "") + "</dd></div><div><dt>No. pesanan</dt><dd>" + esc(p.order_id) + "</dd></div></dl>";
+            var nominal = q.unique_code ? q.transfer_amount : p.amount;
+            if (!acc) {   /* rekening belum diisi admin (atau fungsi belum ada): cadangan lewat WhatsApp */
+              shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora dan kabari kami setelah transfer (bukti transfer boleh dilampirkan). Undangan aktif setelah dana kami terima dan diverifikasi; muat ulang halaman ini untuk melihat status terbaru.</p>' + (q.unique_code ? "" : rows(p)) +
+                (q.unique_code ? info : '<dl class="sum"><div><dt>No. pesanan</dt><dd>' + esc(p.order_id) + "</dd></div></dl>") + transferRows(q) + '<p class="fine">Batas pembayaran: ' + dl(until) + "</p>" +
+                '<div class="acts">' + wa + '<button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pesanan</button></div>');
+            } else if (claimed) {
+              shell(icon("wait") + '<h1>Menunggu Verifikasi</h1><p class="sub">Bukti transfer Anda sudah kami terima. Kami mencocokkannya dengan mutasi rekening; undangan aktif setelah dana terverifikasi. Batas verifikasi: ' + dl(until) + ".</p>" + info +
+                '<dl class="sum"><div class="tot"><dt>Nominal transfer</dt><dd>' + rp(nominal) + '</dd></div></dl><details class="rep"><summary>Ganti bukti transfer</summary><div class="proof"><input type="file" id="pf" accept="image/png,image/jpeg,image/webp" aria-label="Pilih bukti transfer baru"><img id="pp" class="pp" alt="Pratinjau bukti transfer" hidden><div class="err" id="pe" role="alert"></div><button class="btn o" id="paid" type="button" disabled>Kirim bukti baru</button></div></details>' +
+                '<div class="acts"><button class="btn o" type="button" id="chk">Periksa status</button>' + wa + "</div>");
+            } else {
+              shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Transfer ke rekening di bawah, lalu unggah bukti transfer dan tekan "Saya sudah bayar".</p>' + info +
+                '<h2 class="acct-h">Transfer ke</h2><dl class="sum acct"><div><dt>Bank</dt><dd>' + esc(acc.bank) + '</dd></div><div><dt>No. rekening</dt><dd><b>' + esc(acc.number) + '</b> <button class="btn o sm" type="button" data-cp="' + esc(String(acc.number).replace(/\D/g, "")) + '">Salin</button></dd></div><div><dt>Atas nama</dt><dd>' + esc(acc.holder) + '</dd></div><div class="tot"><dt>Nominal transfer</dt><dd>' + rp(nominal) + ' <button class="btn o sm" type="button" data-cp="' + esc(String(nominal)) + '">Salin</button></dd></div></dl>' +
+                (acc.note ? '<p class="fine">' + esc(acc.note) + "</p>" : "") + transferRows(q) +
+                '<h2 class="acct-h">Bukti transfer <small>(wajib)</small></h2><div class="proof"><input type="file" id="pf" accept="image/png,image/jpeg,image/webp" aria-label="Pilih bukti transfer"><img id="pp" class="pp" alt="Pratinjau bukti transfer" hidden><div class="err" id="pe" role="alert"></div><p class="fine">Foto atau tangkapan layar bukti transfer (PNG, JPG, WebP). Setelah Anda menekan tombol, batas pembayaran diperpanjang menjadi 48 jam agar kami sempat mencocokkan dengan mutasi rekening.</p></div>' +
+                '<div class="acts"><button class="btn" type="button" id="paid" disabled>Saya sudah bayar</button><button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pesanan</button></div><p class="fine">Batas pembayaran: ' + dl(until) + ". Transfer tepat sesuai nominal di atas.</p><div class=\"acts\">" + wa + "</div>");
+            }
+            var chk = $("#chk"); if (chk) chk.onclick = function () { this.disabled = true; this.textContent = "Memeriksa..."; load(); };
+            var cnl = $("#cnl"); if (cnl) cnl.onclick = function () { var b = this; if (!confirm("Batalkan pesanan ini? Jangan batalkan bila Anda sudah transfer.")) return; b.disabled = true; b.textContent = "Membatalkan..."; sb.functions.invoke("midtrans-checkout", { body: { action: "cancel", order_id: order } }).then(function () { load(); }); };
+            Array.prototype.slice.call(d.querySelectorAll("[data-cp]")).forEach(function (b) { b.onclick = function () { copyText(b.dataset.cp, b); }; });
+            var pf = $("#pf"), pp = $("#pp"), pe = $("#pe"), pb = $("#paid");
+            if (pf && pb) {
+              pf.onchange = function () {
+                var f = pf.files[0]; pe.textContent = ""; pb.disabled = true; pp.hidden = true;
+                if (!f) return;
+                if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { pe.textContent = "Format tidak didukung. Pilih foto PNG, JPG, atau WebP."; pf.value = ""; return; }
+                if (f.size > 15 * 1048576) { pe.textContent = "Ukuran berkas maksimal 15 MB."; pf.value = ""; return; }
+                pp.src = URL.createObjectURL(f); pp.hidden = false; pb.disabled = false;
+              };
+              pb.onclick = function () {
+                var f = pf.files[0], lbl = pb.textContent; if (!f) { pe.textContent = "Pilih bukti transfer dulu."; return; }
+                pb.disabled = true; pf.disabled = true; pb.innerHTML = '<i class="spin"></i> Mengirim bukti...'; pe.textContent = "";
+                sendProof(f).then(function () { toast("Bukti diterima. Pesanan menunggu verifikasi.", "ok"); load(); }, function (e) { pe.textContent = proofMsg(e); pb.disabled = false; pf.disabled = false; pb.textContent = lbl; });
+              };
+            }
           };
-          /* nominal transfer (kode unik) dari my_manual_payment; bila fungsi belum ada (migrasi belum dijalankan) tampilkan tanpa kode */
+          /* Unggah bukti (WAJIB) lalu klaim "Sudah bayar". Tiap tahap punya pesan sendiri supaya alasan gagal selalu terlihat (proses/unggah/simpan). */
+          var proofBlob = function (file) {
+            return new Promise(function (res, rej) {
+              var img = new Image(), u = URL.createObjectURL(file);
+              img.onload = function () {
+                var m = 1600, k = Math.min(1, m / Math.max(img.width, img.height)), c = d.createElement("canvas"); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+                var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+                c.toBlob(function (b) { if (b) res(b); else rej({ stage: "proses", msg: "Gambar tidak bisa diproses. Coba berkas lain." }); }, "image/jpeg", 0.85);
+              };
+              img.onerror = function () { URL.revokeObjectURL(u); rej({ stage: "proses", msg: "Berkas tidak bisa dibaca sebagai gambar. Pilih foto PNG, JPG, atau WebP." }); };
+              img.src = u;
+            });
+          };
+          var sendProof = function (file) {
+            var path = "";
+            return proofBlob(file).then(function (blob) {
+              if (blob.size > 2 * 1048576) throw { stage: "proses", msg: "Gambar masih lebih dari 2 MB setelah dikecilkan. Pakai tangkapan layar yang lebih kecil." };
+              return sb.auth.getUser().then(function (u) {
+                var id = u && u.data && u.data.user && u.data.user.id; if (!id) throw { stage: "unggah", msg: "Sesi berakhir. Muat ulang halaman lalu masuk lagi." };
+                path = id + "/" + p.order_id + "/" + Date.now() + ".jpg";
+                return sb.storage.from("payment-proofs").upload(path, blob, { contentType: "image/jpeg", upsert: false }).then(null, function (x) { throw { stage: "unggah", e: x }; });
+              });
+            }).then(function (up) {
+              if (up && up.error) throw { stage: "unggah", e: up.error };
+              return sb.rpc("claim_manual_payment", { p_order: p.order_id, p_proof: path }).then(null, function (x) { throw { stage: "simpan", e: x }; });
+            }).then(function (r) {
+              if (r.error) throw { stage: "simpan", e: r.error };
+              if (!r.data || !r.data.ok) throw { stage: "simpan", code: (r.data || {}).error || "tidak_dikenal" };
+              if (r.data.old_proof) sb.storage.from("payment-proofs").remove([r.data.old_proof]);   /* bukti lama yang tidak terpakai; gagal pun tidak masalah */
+              return r.data;
+            }).then(null, function (e) { if (path && e && e.stage === "simpan") sb.storage.from("payment-proofs").remove([path]); throw e; });
+          };
+          var proofMsg = function (e) {
+            if (e && e.msg) return e.msg;
+            var x = (e && e.e) || {}, m = String(x.message || ""), c = x.statusCode || x.code || x.status || "", tail = (c ? " (kode: " + c + ")" : "");
+            if (e && e.stage === "unggah") {
+              if (/row-level security|violates|unauthorized|forbidden|403/i.test(m + c)) return "Unggah bukti ditolak: pesanan ini tidak menerima bukti lagi (kedaluwarsa, dibatalkan, atau sudah lunas). Muat ulang halaman." + tail;
+              if (/exceed|too large|payload|size|413/i.test(m + c)) return "Berkas terlalu besar. Maksimal 2 MB." + tail;
+              if (/mime|type|415|not supported/i.test(m + c)) return "Format berkas tidak didukung. Pakai PNG, JPG, atau WebP." + tail;
+              if (/fetch|network|failed to fetch|timeout/i.test(m)) return "Tidak bisa terhubung saat mengunggah. Periksa internet lalu coba lagi.";
+              return "Gagal mengunggah bukti" + (m ? ": " + m : "") + tail;
+            }
+            var CODE = { bukti_wajib: "Pilih bukti transfer dulu.", bukti_belum_terunggah: "Bukti belum terunggah. Coba kirim lagi.", bukti_tidak_valid: "Bukti tidak valid. Coba kirim lagi.", status_bukan_menunggu: "Pesanan ini sudah tidak menunggu pembayaran (kedaluwarsa, dibatalkan, atau sudah lunas). Muat ulang halaman.", tidak_ditemukan: "Pesanan tidak ditemukan." };
+            if (e && e.code) return CODE[e.code] || ("Gagal mencatat 'sudah bayar' (kode: " + e.code + ").");
+            if (/fetch|network|failed to fetch|timeout/i.test(m)) return "Tidak bisa terhubung saat mencatat pembayaran. Periksa internet lalu coba lagi.";
+            return "Gagal mencatat 'sudah bayar'" + (m ? ": " + m : "") + tail;
+          };
+          /* data rekening + status klaim dari my_manual_payment; bila fungsinya belum ada (migrasi belum dijalankan) tampil cadangan WhatsApp */
           Promise.resolve(sb.rpc("my_manual_payment", { p_order: order })).then(function (r) { drawManual(r && !r.error && r.data && !r.data.error ? r.data : null); }, function () { drawManual(null); });
           return;
         }

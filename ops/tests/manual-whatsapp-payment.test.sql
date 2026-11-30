@@ -132,6 +132,126 @@ reset role;
 select pg_temp.ok('E3 pesanan lama lunas', (select status = 'paid' from public.payments where order_id = 'NMUJILAMA0001'));
 select pg_temp.ok('E4 hanya satu fungsi admin_manual_verify (tanpa kandidat ganda)', (select count(*) = 1 from pg_proc where proname = 'admin_manual_verify' and pronamespace = 'public'::regnamespace));
 
+-- H. rekening di pengaturan + unggah bukti + "Sudah bayar" (bukti wajib, perpanjang 48 jam)
+grant select, insert, update, delete on storage.objects to authenticated;   -- seperti hak bawaan Supabase; dibatalkan oleh rollback
+insert into public.invitations (id, user_id, title, slug, status, package_type, template_id, category)
+values ('b5555555-5555-4555-8555-555555555555', 'a3333333-3333-4333-8333-333333333333', 'Uji Bukti', 'uji-bukti', 'draft', 'essential', 'jawa-tengah-2d', 'wedding');
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+create temp table h1 as select public.request_manual_payment('b5555555-5555-4555-8555-555555555555', 'essential') as r;
+reset role;
+create temp table hv as select r->>'order_id' as o, 'a3333333-3333-4333-8333-333333333333/' || (r->>'order_id') || '/' as pre from h1;
+grant select on hv to public; grant select on r1 to public;
+select pg_temp.ok('H0 pesanan baru dibuat dan belum diklaim', (select (r->>'ok')::boolean from h1) and (select claimed_at is null and proof_path is null from public.payments where order_id = (select o from hv)));
+-- rekening belum diisi
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+create temp table h2 as select public.my_manual_payment((select o from hv)) as r;
+reset role;
+select pg_temp.ok('H1 rekening belum diisi admin: account null (tombol WhatsApp jadi cadangan di UI)', (select r->'account' = 'null'::jsonb or not (r ? 'account') from h2));
+select pg_temp.ok('H2 pelanggan tidak bisa membaca tabel rekening langsung', pg_temp.err($q$ select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1'); select * from public.manual_payment_account $q$) like '%permission denied%');
+reset role;
+select pg_temp.ok('H3 admin tanpa izin tulis tidak bisa mengisi rekening', pg_temp.err($q$ select pg_temp.as_user('a2222222-2222-4222-8222-222222222222','aal2'); select public.admin_payment_account_set('BCA','1234567890','Nusa Mora') $q$) = 'akses_ditolak');
+reset role;
+select pg_temp.ok('H4 pelanggan tidak bisa mengisi / membaca rekening lewat fungsi admin', pg_temp.err($q$ select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1'); select public.admin_payment_account_set('BCA','1234567890','Nusa Mora') $q$) = 'akses_ditolak'
+  and pg_temp.err($q$ select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1'); select public.admin_payment_account_get() $q$) = 'akses_ditolak');
+reset role;
+select pg_temp.ok('H5 validasi rekening (bank kosong, nomor huruf, atas nama kosong)', pg_temp.err($q$ select pg_temp.as_user('a1111111-1111-4111-8111-111111111111','aal2'); select public.admin_payment_account_set('', '1234567890', 'Nusa Mora') $q$) = 'bank_tidak_valid'
+  and pg_temp.err($q$ select pg_temp.as_user('a1111111-1111-4111-8111-111111111111','aal2'); select public.admin_payment_account_set('BCA', '12AB34', 'Nusa Mora') $q$) = 'nomor_rekening_tidak_valid'
+  and pg_temp.err($q$ select pg_temp.as_user('a1111111-1111-4111-8111-111111111111','aal2'); select public.admin_payment_account_set('BCA', '1234567890', ' ') $q$) = 'atas_nama_tidak_valid');
+reset role;
+select pg_temp.as_user('a1111111-1111-4111-8111-111111111111', 'aal2');
+select public.admin_payment_account_set('BCA', '1234 5678 90', 'Nusa Mora Digital', 'Transfer sesuai nominal');
+create temp table h3 as select public.admin_payment_account_get() as r;
+reset role;
+select pg_temp.ok('H6 admin mengisi rekening dan membacanya kembali', (select r->>'bank_name' = 'BCA' and r->>'account_number' = '1234 5678 90' and r->>'account_holder' = 'Nusa Mora Digital' from h3));
+select pg_temp.ok('H7 audit perubahan rekening tidak memuat nomor lengkap', exists (select 1 from public.audit_logs where table_name = 'manual_payment_account' and summary->>'nomor_akhir' = '7890' and summary::text not like '%1234%'));
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+create temp table h4 as select public.my_manual_payment((select o from hv)) as r;
+reset role;
+select pg_temp.ok('H8 pelanggan pemilik pesanan melihat rekening + nominal transfer', (select r->'account'->>'bank' = 'BCA' and r->'account'->>'number' = '1234 5678 90' and r->'account'->>'holder' = 'Nusa Mora Digital' and (r->>'transfer_amount')::bigint = 79000 - (r->>'unique_code')::int and (r->>'has_proof')::boolean = false from h4));
+
+-- unggah bukti (kebijakan storage)
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+insert into storage.objects (bucket_id, name, owner) values ('payment-proofs', (select pre from hv) || 'b1.jpg', 'a3333333-3333-4333-8333-333333333333');
+reset role;
+select pg_temp.ok('H9 unggah bukti untuk pesanan sendiri diizinkan', (select count(*) = 1 from storage.objects where bucket_id = 'payment-proofs' and name = (select pre from hv) || 'b1.jpg'));
+select pg_temp.ok('H10 unggah ke folder orang lain ditolak', pg_temp.err(format($q$ select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1'); insert into storage.objects (bucket_id, name, owner) values ('payment-proofs', %L, 'a3333333-3333-4333-8333-333333333333') $q$, 'a4444444-4444-4444-8444-444444444444/' || (select o from hv) || '/x.jpg')) <> 'LOLOS');
+reset role;
+select pg_temp.ok('H11 unggah untuk pesanan yang bukan milik sendiri/tidak ada ditolak', pg_temp.err($q$ select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1'); insert into storage.objects (bucket_id, name, owner) values ('payment-proofs', 'a3333333-3333-4333-8333-333333333333/NMTIDAKADA/x.jpg', 'a3333333-3333-4333-8333-333333333333') $q$) <> 'LOLOS');
+reset role;
+select pg_temp.ok('H12 unggah tanpa nama berkas / subfolder bersarang ditolak', pg_temp.err(format($q$ select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1'); insert into storage.objects (bucket_id, name, owner) values ('payment-proofs', %L, 'a3333333-3333-4333-8333-333333333333') $q$, 'a3333333-3333-4333-8333-333333333333/' || (select o from hv))) <> 'LOLOS'
+  and pg_temp.err(format($q$ select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1'); insert into storage.objects (bucket_id, name, owner) values ('payment-proofs', %L, 'a3333333-3333-4333-8333-333333333333') $q$, (select pre from hv) || 'a/b.jpg')) <> 'LOLOS');
+reset role;
+select pg_temp.ok('H13 bucket bukti privat, maks 2 MB, hanya gambar', (select not public and file_size_limit = 2097152 and allowed_mime_types @> array['image/jpeg'] and not (allowed_mime_types @> array['application/pdf']) from storage.buckets where id = 'payment-proofs'));
+
+-- klaim "Sudah bayar"
+select pg_temp.ok('H14 klaim tanpa bukti ditolak (bukti wajib)', (select (public.claim_manual_payment((select o from hv), '')) ->> 'error' = 'bukti_wajib' from (select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1')) z));
+reset role;
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+create temp table h5 as select public.claim_manual_payment((select o from hv), (select pre from hv) || 'belum-ada.jpg') as r, public.claim_manual_payment((select o from hv), 'a4444444-4444-4444-8444-444444444444/' || (select o from hv) || '/x.jpg') as r2;
+reset role;
+select pg_temp.ok('H15 bukti yang belum terunggah / milik orang lain ditolak', (select r->>'error' = 'bukti_belum_terunggah' and r2->>'error' = 'bukti_tidak_valid' from h5));
+select pg_temp.ok('H16 belum ada klaim yang tercatat setelah penolakan', (select claimed_at is null and proof_path is null from public.payments where order_id = (select o from hv)));
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+create temp table h6 as select public.claim_manual_payment((select o from hv), (select pre from hv) || 'b1.jpg') as r;
+reset role;
+select pg_temp.ok('H17 klaim dengan bukti berhasil', (select (r->>'ok')::boolean and r->>'claimed_at' is not null from h6));
+select pg_temp.ok('H18 status TETAP pending (bukan lunas), invoice belum lunas, undangan belum aktif',
+  (select status = 'pending' and claimed_at is not null and proof_path = (select pre from hv) || 'b1.jpg' from public.payments where order_id = (select o from hv))
+  and (select i.status <> 'lunas' from public.invoices i join public.payments p on p.invoice_id = i.id where p.order_id = (select o from hv))
+  and (select status <> 'aktif' from public.invitations where id = 'b5555555-5555-4555-8555-555555555555'));
+select pg_temp.ok('H19 batas bayar diperpanjang menjadi ~48 jam sejak klaim', (select expires_at > now() + interval '47 hours 50 minutes' and expires_at <= now() + interval '48 hours 1 minute' from public.payments where order_id = (select o from hv)));
+select pg_temp.ok('H20 klaim tercatat di audit_logs', exists (select 1 from public.audit_logs where table_name = 'payments' and row_id = (select o from hv) and summary->>'aksi' = 'klaim_sudah_bayar'));
+-- klaim ulang (ganti bukti): tidak memperpanjang lagi
+update public.payments set expires_at = now() + interval '30 hours' where order_id = (select o from hv);
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+insert into storage.objects (bucket_id, name, owner) values ('payment-proofs', (select pre from hv) || 'b2.jpg', 'a3333333-3333-4333-8333-333333333333');
+create temp table h7 as select public.claim_manual_payment((select o from hv), (select pre from hv) || 'b2.jpg') as r;
+reset role;
+select pg_temp.ok('H21 klaim ulang mengganti bukti dan mengembalikan bukti lama, tanpa perpanjangan kedua', (select (r->>'ok')::boolean and r->>'old_proof' = (select pre from hv) || 'b1.jpg' from h7)
+  and (select proof_path = (select pre from hv) || 'b2.jpg' and expires_at < now() + interval '31 hours' from public.payments where order_id = (select o from hv)));
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+delete from storage.objects where name = (select pre from hv) || 'b2.jpg';   -- bukti yang dipakai klaim: tidak terhapus (kebijakan)
+reset role;
+select pg_temp.ok('H22 bukti yang dipakai klaim tidak bisa dihapus pelanggan', (select count(*) = 1 from storage.objects where name = (select pre from hv) || 'b2.jpg'));
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1');
+delete from storage.objects where name = (select pre from hv) || 'b1.jpg';
+reset role;
+select pg_temp.ok('H23 bukti lama (tidak lagi dipakai) terhapus', (select count(*) = 0 from storage.objects where name = (select pre from hv) || 'b1.jpg'));
+-- siapa yang boleh melihat bukti
+select pg_temp.as_user('a4444444-4444-4444-8444-444444444444', 'aal1'); create temp table h8 as select count(*) c from storage.objects where bucket_id = 'payment-proofs'; reset role;
+select pg_temp.as_user('a2222222-2222-4222-8222-222222222222', 'aal2'); create temp table h9 as select count(*) c from storage.objects where bucket_id = 'payment-proofs'; reset role;
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1'); create temp table h10 as select count(*) c from storage.objects where bucket_id = 'payment-proofs'; reset role;
+select pg_temp.ok('H24 bukti hanya terlihat pemilik dan admin berizin (pelanggan lain 0)', (select c = 0 from h8) and (select c >= 1 from h9) and (select c >= 1 from h10));
+-- klaim pada pesanan yang tidak boleh
+select pg_temp.ok('H25 klaim pesanan non-pending (sudah lunas) ditolak', (select (public.claim_manual_payment((select r->>'order_id' from r1), (select pre from hv) || 'b2.jpg') ->> 'error') = 'status_bukan_menunggu' from (select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1')) z));
+reset role;
+select pg_temp.ok('H26 klaim pesanan Midtrans / pesanan orang lain = tidak_ditemukan', (select (public.claim_manual_payment('NMUJIMIDTRANS01', 'x/y/z') ->> 'error') = 'tidak_ditemukan' from (select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1')) z)
+  and (select (public.claim_manual_payment((select o from hv), 'x/y/z') ->> 'error') = 'tidak_ditemukan' from (select pg_temp.as_user('a4444444-4444-4444-8444-444444444444','aal1')) z));
+reset role;
+select pg_temp.ok('H27 anon tidak bisa klaim', pg_temp.err($q$ set role anon; select public.claim_manual_payment('X', 'Y') $q$) like '%permission denied%');
+reset role;
+-- kedaluwarsa sebelum klaim
+insert into public.invitations (id, user_id, title, slug, status, package_type, template_id, category) values ('b6666666-6666-4666-8666-666666666666', 'a3333333-3333-4333-8333-333333333333', 'Uji Exp', 'uji-exp', 'draft', 'essential', 'jawa-tengah-2d', 'wedding');
+insert into public.payments (order_id, user_id, invitation_id, plan_id, amount, duration_days, experience, status, expires_at, payment_method)
+values ('NMUJIEXP0001', 'a3333333-3333-4333-8333-333333333333', 'b6666666-6666-4666-8666-666666666666', 'essential', 79000, 90, '2d', 'pending', now() - interval '1 hour', 'manual_whatsapp');
+insert into storage.objects (bucket_id, name, owner) values ('payment-proofs', 'a3333333-3333-4333-8333-333333333333/NMUJIEXP0001/b.jpg', 'a3333333-3333-4333-8333-333333333333');
+select pg_temp.ok('H28 pesanan sudah lewat batas bayar tidak bisa diklaim (kedaluwarsa)', (select (public.claim_manual_payment('NMUJIEXP0001', 'a3333333-3333-4333-8333-333333333333/NMUJIEXP0001/b.jpg') ->> 'error') = 'status_bukan_menunggu' from (select pg_temp.as_user('a3333333-3333-4333-8333-333333333333','aal1')) z));
+reset role;
+select pg_temp.ok('H29 pesanan itu tercatat expired dan tidak mendapat klaim', (select status = 'expired' and claimed_at is null from public.payments where order_id = 'NMUJIEXP0001'));
+-- antrean admin
+select pg_temp.as_user('a1111111-1111-4111-8111-111111111111', 'aal2');
+create temp table h11 as select public.admin_manual_pending() as l, public.admin_manual_info((select o from hv)) as i;
+reset role;
+select pg_temp.ok('H30 antrean admin memuat pesanan yang diklaim lengkap dengan invoice, bukti, waktu klaim', (select (select e from jsonb_array_elements(l) e where e->>'order_id' = (select o from hv)) ->> 'has_proof' = 'true'
+  and (select e from jsonb_array_elements(l) e where e->>'order_id' = (select o from hv)) ->> 'claimed_at' is not null and (select e from jsonb_array_elements(l) e where e->>'order_id' = (select o from hv)) ->> 'invoice_id' is not null from h11));
+select pg_temp.ok('H31 admin_manual_info memuat jalur bukti dan waktu klaim', (select i->>'proof_path' = (select pre from hv) || 'b2.jpg' and i->>'claimed_at' is not null from h11));
+-- verifikasi setelah klaim: lunas, rekening tidak lagi ditampilkan
+select pg_temp.as_user('a1111111-1111-4111-8111-111111111111', 'aal2');
+select public.admin_manual_verify((select o from hv), 'BCA 1/12 a.n. Uji Bukti Rp' || (select r->>'transfer_amount' from h1), (select (r->>'transfer_amount')::bigint from h1));
+reset role;
+select pg_temp.as_user('a3333333-3333-4333-8333-333333333333', 'aal1'); create temp table h12 as select public.my_manual_payment((select o from hv)) as r; reset role;
+select pg_temp.ok('H32 setelah lunas: rekening tidak lagi ditampilkan ke pelanggan', (select r->'account' = 'null'::jsonb or not (r ? 'account') from h12) and (select status = 'paid' from public.payments where order_id = (select o from hv)));
+
 -- F. keunikan nominal transfer antar pesanan menunggu
 insert into public.invitations (id, user_id, title, slug, status, package_type, template_id, category)
 select gen_random_uuid(), 'a4444444-4444-4444-8444-444444444444', 'Uji K' || n, 'uji-kode-' || n, 'draft', 'essential', 'jawa-tengah-2d', 'wedding' from generate_series(1, 60) n;

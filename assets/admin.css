@@ -111,3 +111,6 @@ fieldset.chk{border:1px solid var(--line);border-radius:12px;padding:10px 14px;d
 .al-bulk{border:1.5px solid var(--primary);margin-bottom:12px}.al-bulk-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.al-bulk-b{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.al-bulk-p{display:flex;gap:10px;flex-wrap:wrap}
 .al-lic{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.al-ver,.al-log{list-style:none;padding:0;margin:6px 0}.al-ver li,.al-log li{padding:6px 0;border-bottom:1px solid var(--line)}.al-ver li.cur{background:#f4effb}.al-vup{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.al-vup input[type=text],.al-vup input:not([type]){flex:1;min-width:160px}
 .al-dup h3{margin:0 0 10px}.al-dup .al-grid{margin:0}
+/* Bukti transfer pembayaran manual */
+.prf{max-width:min(100%,360px);max-height:420px;border:1px solid var(--line,#e5e0f0);border-radius:12px;object-fit:contain;background:#fff;display:block;margin-top:10px}
+.prfbox .fine{font-size:12.5px;color:var(--mute,#6b6480);margin-top:8px}
