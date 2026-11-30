@@ -219,4 +219,6 @@ Turnstile production · `CSP_MODE=enforce` · `security-batch-a-step2.sql` · Mi
 | ±09:08 | hPanel: hubungkan `nusamora.com` ke Web app | domain terhubung; website PHP/HTML vanilla dipindahkan ke `adept-sandybrown-spider-75.hostingersite.com` (tidak dihapus) |
 | ±09:12 | verifikasi publik | `https://nusamora.com/en` (hanya ada di Next) tampil; `robots.txt` aplikasi Next aktif |
 
+| 09:21–09:45 | smoke test otomatis di `nusamora.com` | halaman publik/auth 200, rute terlindung dialihkan ke login, 404 sungguhan, CSP + HSTS, `robots.txt`/`sitemap.xml` aplikasi Next, venue live tampil, mesin 2D (demo) tampil. **Temuan:** 14 template 3D hitam — web server statis Hostinger (hcdn) mengirim `.mjs` sebagai `text/plain` dan header `next.config` tidak berlaku untuk berkas statis. Diperbaiki `965ce9e8`: `.mjs` disajikan route `app/assets/[...path]` (Content-Type JavaScript); diverifikasi: ke-14 template memuat canvas 3D. |
+
 **Rollback:** hPanel → Web app `nusamora.com` → Domain → ganti ke domain sementara, lalu hubungkan `nusamora.com` ke website PHP/HTML `adept-sandybrown-spider-75.hostingersite.com`. SQL tidak perlu dibalik.
