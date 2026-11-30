@@ -206,3 +206,17 @@ Turnstile production · `CSP_MODE=enforce` · `security-batch-a-step2.sql` · Mi
 3. Backup berkas vanilla di hPanel; buat Node.js app + env + SSL; pindahkan domain.
 4. Smoke test; `verify`; rollback domain bila perlu.
 5. Cabut `PRODUCTION_SUPABASE_ACCESS_TOKEN` setelah selesai (disarankan).
+
+## 13. Log eksekusi cutover (30 Nov 2026)
+
+| Waktu (WIB) | Langkah | Hasil |
+|---|---|---|
+| 08:03 | workflow `production` #1 `preflight` | prasyarat lengkap, RPC/tabel lengkap, 0 tabrakan slug, 3 SQL belum diterapkan, CAPTCHA mati |
+| 08:14 | #2 `migrate` | backup terenkripsi 2,4 MB diverifikasi (artefak `nusamora-production-backup-46333699068`), 3 SQL OK, verifikasi OK |
+| 08:32 | #3 `functions` | `RATE_LIMIT_SALT` lama dipertahankan, `ALLOWED_ORIGINS=https://nusamora.com,https://www.nusamora.com`, `guest-submit` ter-deploy, CORS OK |
+| 08:33 | #4 `auth` | gagal 403 (token tidak boleh mengubah setelan Auth); diganti manual di Dashboard: Site URL `https://nusamora.com`, redirect `https://nusamora.com/**`, `https://www.nusamora.com/**` |
+| 08:50–09:05 | hPanel: Web app (sebelumnya `wheat-gazelle-601500.hostingersite.com`, deploy dari `landing-page`) | env diperbarui (`APP_ENV`, `SUPABASE_PRODUCTION_REF`, `NEXT_PUBLIC_SITE_URL=https://nusamora.com`), branch → `rebuild/app`, build `10f6d9f5` selesai; cek alamat sementara: health/production/supabase ok, halaman utama, aset vanilla, 3D, live, 404 |
+| ±09:08 | hPanel: hubungkan `nusamora.com` ke Web app | domain terhubung; website PHP/HTML vanilla dipindahkan ke `adept-sandybrown-spider-75.hostingersite.com` (tidak dihapus) |
+| ±09:12 | verifikasi publik | `https://nusamora.com/en` (hanya ada di Next) tampil; `robots.txt` aplikasi Next aktif |
+
+**Rollback:** hPanel → Web app `nusamora.com` → Domain → ganti ke domain sementara, lalu hubungkan `nusamora.com` ke website PHP/HTML `adept-sandybrown-spider-75.hostingersite.com`. SQL tidak perlu dibalik.
