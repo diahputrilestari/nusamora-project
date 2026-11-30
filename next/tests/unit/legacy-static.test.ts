@@ -35,7 +35,7 @@ test("CSP halaman vanilla: tanpa eval, tanpa analytics, frame-ancestors self", (
 test("panel admin vanilla di /staff lewat route handler terperiksa; /admin lama bukan lagi panel", () => {
   assert.deepEqual(legacyStatic("/staff"), { type: "rewrite", to: "/legacy-admin" });
   assert.deepEqual(legacyStatic("/staff/keamanan"), { type: "rewrite", to: "/legacy-admin/keamanan" });
-  for (const old of ["/admin", "/en/admin", "/admin-keamanan", "/staff/x", "/en/staff"]) assert.equal(legacyStatic(old, "next"), null, old);
+  for (const old of ["/admin", "/en/admin", "/admin-keamanan", "/staff/x", "/en/staff"]) assert.equal(legacyStatic(old), null, old);
   assert.equal(hasSessionCookie(["sb-ixzmogwaaajkyltcnwaf-auth-token"]), true);
   assert.equal(hasSessionCookie(["sb-abc-auth-token.0", "x"]), true);
   assert.equal(hasSessionCookie(["NEXT_LOCALE", "sb-abc-auth-token-code-verifier"]), false);
