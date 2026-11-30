@@ -13,7 +13,7 @@ name: production
 # Fase:
 #   preflight  hanya baca: identitas project, prasyarat, status SQL, tabrakan slug, data, secrets fungsi (nama saja), setelan Auth
 #   backup     pg_dump (public + auth.users/identities/mfa_factors), verifikasi arsip, artefak terenkripsi (30 hari)
-#   migrate    backup + verifikasi DULU, lalu security-batch-a (langkah 1) -> payment-go-live -> reserved-slugs -> manual-whatsapp-payment
+#   migrate    backup + verifikasi DULU, lalu security-batch-a (langkah 1) -> payment-go-live -> reserved-slugs -> manual-whatsapp-payment -> account-security-center
 #              (masing-masing satu transaksi, semuanya idempoten), lalu verifikasi hanya-baca
 #   functions  RATE_LIMIT_SALT (dibuat hanya bila belum ada), ALLOWED_ORIGINS, deploy guest-submit, uji CORS + respons
 #   auth       Site URL + Redirect URLs (callback Next), cek CAPTCHA mati dan template email tanpa localhost/domain sementara
@@ -144,7 +144,7 @@ jobs:
       - name: "[migrate] SQL production berurutan (masing-masing satu transaksi; berhenti di galat pertama)"
         if: inputs.phase == 'migrate'
         run: |
-          for f in security-batch-a payment-go-live reserved-slugs manual-whatsapp-payment; do
+          for f in security-batch-a payment-go-live reserved-slugs manual-whatsapp-payment account-security-center; do
             echo "== $f"
             rc=0; psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "backend/$f.sql" > "$RUNNER_TEMP/$f.log" 2>&1 || rc=$?
             grep -vE "NOTICE" "$RUNNER_TEMP/$f.log" | sed -E 's#postgres(ql)?://[^ ]*#<disamarkan>#g' | head -20 || true

@@ -25,7 +25,11 @@
     return sb.auth.getSession().then(function (r) {
       if (!r.data || !r.data.session) { location.replace("/masuk?next=" + encodeURIComponent("/staff/keamanan")); return; }
       S.uid = (r.data.session.user && r.data.session.user.id) || "";
-      return Promise.all([sb.rpc("my_admin"), sb.auth.mfa.listFactors(), sb.auth.mfa.getAuthenticatorAssuranceLevel()]).then(function (a) {
+      S.user = r.data.session.user || {};
+      return Promise.all([sb.rpc("my_admin"), sb.auth.mfa.listFactors(), sb.auth.mfa.getAuthenticatorAssuranceLevel(),
+        Promise.resolve(sb.auth.getUser()).then(function (x) { return x && x.data && x.data.user ? x.data.user : null; }, function () { return null; }),
+        Promise.resolve(sb.from("profiles").select("full_name,whatsapp,created_at").eq("id", S.uid).maybeSingle()).then(function (x) { return x && x.data ? x.data : {}; }, function () { return {}; })]).then(function (a) {
+        if (a[3]) S.user = a[3]; S.profile = a[4] || {};
         if (a[0].error) { view.innerHTML = '<div class="card"><h2>Panel admin belum siap</h2><p>Jalankan backend/security-mfa.sql di Supabase.</p></div>'; return; }
         S.me = a[0].data; S.factors = (a[1].data && a[1].data.totp) || []; S.all = (a[1].data && a[1].data.all) || [];
         S.level = (a[2].data && a[2].data.currentLevel) || "aal1";
@@ -46,20 +50,29 @@
       html += '<div class="card" id="c-chal"><h2>Masukkan kode verifikasi</h2><p>Buka aplikasi autentikator (Google Authenticator, Authy, 1Password, dll.) dan masukkan kode 6 digit.</p>' +
         '<form class="sec-row" id="f-chal" novalidate><label class="sr-only" for="code">Kode 6 digit</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456"><button class="btn" type="submit">Verifikasi</button></form><div class="sec-err" id="e-chal" role="alert" hidden></div></div>';
     }
-    html += '<div class="card" id="c-fac"><h2>Perangkat autentikator</h2>';
-    html += verified ? '<ul class="sec-list">' + S.factors.map(function (f) { return "<li><span>" + esc(f.friendly_name || "Autentikator") + " " + pill("aktif", "ok") + '</span><button class="btn o sm bad" type="button" data-rm="' + esc(f.id) + '">Hapus</button></li>'; }).join("") + "</ul>" : "<p>Belum ada perangkat terdaftar.</p>";
-    if (verified === 1) html += "<p><b>Disarankan:</b> daftarkan perangkat kedua (mis. ponsel cadangan atau aplikasi di perangkat lain) sebagai cadangan jika perangkat utama hilang.</p>";
-    if (!verified || S.level === "aal2") html += '<div class="sec-row"><button class="btn" type="button" id="b-enr">' + (verified ? "Tambah perangkat" : "Daftarkan aplikasi autentikator") + '</button></div><div id="enr"></div>';
-    else html += "<p>Verifikasi dulu untuk menambah atau menghapus perangkat.</p>";
-    html += "</div>";
-    html += '<div class="card" id="c-pw"><h2>Ganti password admin</h2><p>Password admin harus lebih kuat daripada akun pelanggan.</p><form id="f-pw" novalidate>' +
-      '<div class="sec-row"><label class="sr-only" for="pw1">Password baru</label><input id="pw1" type="password" autocomplete="new-password" placeholder="Password baru"></div>' +
-      '<div class="sec-row"><label class="sr-only" for="pw2">Ulangi password</label><input id="pw2" type="password" autocomplete="new-password" placeholder="Ulangi password"></div>' +
-      '<ul class="sec-list" id="pw-h">' + hints.map(function (h, i) { return '<li data-i="' + i + '"><span>' + esc(h[0]) + "</span>" + pill("-") + "</li>"; }).join("") + "</ul>" +
-      '<div class="sec-row"><button class="btn" type="submit">Simpan password</button></div><div class="sec-err" id="e-pw" role="alert" hidden></div></form></div>';
+    var dev = '<div id="c-fac"><h3 class="ac-h3">Perangkat autentikator (MFA)</h3>';
+    dev += verified ? '<ul class="sec-list">' + S.factors.map(function (f) { return "<li><span>" + esc(f.friendly_name || "Autentikator") + " " + pill("aktif", "ok") + '</span><button class="btn o sm bad" type="button" data-rm="' + esc(f.id) + '">Hapus</button></li>'; }).join("") + "</ul>" : "<p>Belum ada perangkat terdaftar.</p>";
+    if (verified === 1) dev += "<p><b>Disarankan:</b> daftarkan perangkat kedua (mis. ponsel cadangan atau aplikasi di perangkat lain) sebagai cadangan jika perangkat utama hilang.</p>";
+    if (!verified || S.level === "aal2") dev += '<div class="sec-row"><button class="btn" type="button" id="b-enr">' + (verified ? "Tambah perangkat" : "Daftarkan aplikasi autentikator") + '</button></div><div id="enr"></div>';
+    else dev += "<p>Verifikasi dulu untuk menambah atau menghapus perangkat.</p>";
+    dev += "</div>";
+    html += '<div id="ac-host"></div>';
     if (S.me.role === "super_admin" && !m.needed) html += '<div class="card" id="c-adm"><h2>Penegakan untuk semua admin</h2><div id="adm-b"><p>Memuat...</p></div></div>';
     html += '<div class="card"><h2>Kehilangan perangkat?</h2><p>Gunakan perangkat cadangan. Jika tidak ada, minta super admin lain, atau pemilik proyek Supabase, menghapus faktor MFA Anda (Dashboard Supabase &rarr; Authentication &rarr; Users, atau skrip <code>ops/security/reset-admin-mfa.mjs</code>), lalu daftar ulang di halaman ini. Prosedur lengkap: docs/security/MFA-ADMIN.md.</p></div>';
-    view.innerHTML = html; wire();
+    view.innerHTML = html; mountAccount(dev); wire();
+  }
+
+  /* Pusat Akun (header profil, informasi profil, email, password, sesi, notifikasi): assets/account-center.js. Kebijakan password admin tetap
+     ditegakkan di Edge Function admin-password + database; di sini hanya validasi tampilan. */
+  function mountAccount(devHtml) {
+    var host = $("#ac-host"); if (!host) return;
+    if (!window.NMAccount) { host.innerHTML = '<div class="card"><h2>Tidak bisa memuat halaman</h2><p>Muat ulang halaman ini.</p></div>'; return; }
+    window.NMAccount.mount(host, {
+      sb: sb, mode: "admin", user: S.user || {}, profile: S.profile || {}, roleLabel: S.me && S.me.role ? String(S.me.role).replace(/_/g, " ") : "Admin", toast: toast,
+      hints: hints.map(function (h) { return [h[0], h[1], true]; }), extraSecurity: devHtml,
+      setPassword: function (pw) { return sb.functions.invoke("admin-password", { body: { new_password: pw } }).then(function (r) { return r.error ? fnErr(r.error) : ""; }, function () { return "Tidak bisa terhubung. Coba lagi."; }); },
+      afterPassword: function () { setTimeout(load, 1200); }
+    });
   }
 
   function wire() {
@@ -77,15 +90,6 @@
       if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin hapus?"; return; }
       sb.auth.mfa.unenroll({ factorId: b.dataset.rm }).then(function (r) { if (r.error) return toast("Gagal menghapus: " + cleanMsg(r.error), "bad"); toast("Perangkat dihapus.", "ok"); sb.auth.refreshSession().then(load); });
     }); });
-    var pw1 = $("#pw1"); if (pw1) { var upd = function () { var p = pw1.value; Array.prototype.forEach.call($("#pw-h").children, function (li) { var ok = hints[Number(li.dataset.i)][1](p); li.lastChild.outerHTML = pill(p ? (ok ? "ok" : "belum") : "-", p ? (ok ? "ok" : "bad") : ""); }); }; pw1.addEventListener("input", upd); }
-    var fp = $("#f-pw"); if (fp) fp.addEventListener("submit", function (e) {
-      e.preventDefault(); var er = $("#e-pw"); er.hidden = true;
-      if ($("#pw1").value !== $("#pw2").value) { er.textContent = "Kedua password tidak sama."; er.hidden = false; return; }
-      sb.functions.invoke("admin-password", { body: { new_password: $("#pw1").value } }).then(function (r) {
-        if (r.error) return fnErr(r.error).then(function (m) { er.textContent = m; er.hidden = false; });
-        $("#pw1").value = ""; $("#pw2").value = ""; toast("Password diperbarui.", "ok"); load();
-      });
-    });
     if ($("#adm-b")) loadAdmin();
   }
 

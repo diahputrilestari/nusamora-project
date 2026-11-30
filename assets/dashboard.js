@@ -466,12 +466,9 @@
       sb.storage.from("ticket-files").createSignedUrl(bt.dataset.file, 120).then(function (r) { if (r.error || !r.data) return toast("Gambar tidak bisa dibuka.", "bad"); window.open(r.data.signedUrl, "_blank", "noopener"); });
     }); });
   }
-  V.profil = function () {
-    return '<div class="pghead"><div><h1>Edit Profil</h1><p class="sub">Perbarui data akun Anda</p></div></div><div class="grid g2" style="align-items:start"><form class="card form" id="f-prof" novalidate><h2>Data diri</h2><label class="fld">Nama lengkap<input type="text" id="p-name" maxlength="80" value="' + esc(S.profile.full_name || "") + '" autocomplete="name"><span class="err" id="e-name"></span></label><label class="fld">Email<input type="email" value="' + esc(S.user.email) + '" readonly><small>Email tidak dapat diubah di sini.</small></label><label class="fld">Nomor WhatsApp<input type="tel" id="p-wa" value="' + esc(S.profile.whatsapp || "") + '" placeholder="08123456789" autocomplete="tel"><span class="err" id="e-wa"></span></label><div class="row-end"><button class="btn" type="submit" id="p-go">Simpan perubahan</button></div></form>' +
-      '<form class="card form" id="f-pw" novalidate><h2>Ganti kata sandi</h2><label class="fld">Kata sandi baru<input type="password" id="w-new" autocomplete="new-password"><small>Minimal 8 karakter, campur huruf dan angka.</small><span class="err" id="e-pw"></span></label><div class="row-end"><button class="btn" type="submit" id="w-go">Perbarui kata sandi</button></div></form></div>';
-  };
-  var TITLES = { dashboard: "Dashboard", undangan: "Undangan Saya", statistik: "Statistik Tamu", rsvp: "RSVP", bukutamu: "Buku Tamu", live: "Live Guest", notifikasi: "Notifikasi", artikel: "Artikel Saya", invoice: "Invoice", langganan: "Langganan", domain: "Domain", bantuan: "Bantuan & Dukungan", tutorial: "Tutorial", affiliate: "Affiliate", dompet: "Dompet Bonus", profil: "Edit Profil" };
-  var NAV = [["dashboard", "home", "Dashboard"], ["undangan", "mail", "Undangan Saya"], ["statistik", "users", "Statistik Tamu"], ["rsvp", "mail", "RSVP"], ["bukutamu", "book", "Buku Tamu"], ["live", "star", "Live Guest"], ["notifikasi", "chat", "Notifikasi"], ["artikel", "book", "Artikel Saya"], ["invoice", "receipt", "Invoice"], ["langganan", "crown", "Langganan"], ["domain", "layout", "Domain"], ["bantuan", "book", "Bantuan & Dukungan"], ["tutorial", "book", "Tutorial"], ["affiliate", "share", "Affiliate"], ["dompet", "wallet", "Dompet Bonus"], ["profil", "user", "Edit Profil"]];
+  V.profil = function () { return '<div id="ac-host"><div class="card"><div class="sk h2"></div></div></div>'; };
+  var TITLES = { dashboard: "Dashboard", undangan: "Undangan Saya", statistik: "Statistik Tamu", rsvp: "RSVP", bukutamu: "Buku Tamu", live: "Live Guest", notifikasi: "Notifikasi", artikel: "Artikel Saya", invoice: "Invoice", langganan: "Langganan", domain: "Domain", bantuan: "Bantuan & Dukungan", tutorial: "Tutorial", affiliate: "Affiliate", dompet: "Dompet Bonus", profil: "Akun & Keamanan" };
+  var NAV = [["dashboard", "home", "Dashboard"], ["undangan", "mail", "Undangan Saya"], ["statistik", "users", "Statistik Tamu"], ["rsvp", "mail", "RSVP"], ["bukutamu", "book", "Buku Tamu"], ["live", "star", "Live Guest"], ["notifikasi", "chat", "Notifikasi"], ["artikel", "book", "Artikel Saya"], ["invoice", "receipt", "Invoice"], ["langganan", "crown", "Langganan"], ["domain", "layout", "Domain"], ["bantuan", "book", "Bantuan & Dukungan"], ["tutorial", "book", "Tutorial"], ["affiliate", "share", "Affiliate"], ["dompet", "wallet", "Dompet Bonus"], ["profil", "user", "Akun & Keamanan"]];
   function visible(k) { return FEATURES[k] !== false; }
   function buildNav(cur) {
     $("#nav").innerHTML = NAV.filter(function (n) { return visible(n[0]); }).map(function (n) {
@@ -511,27 +508,15 @@
   $("#top-create").addEventListener("click", function () { location.href = "/paket"; });
   d.addEventListener("click", function (e) { if (e.target.closest("#logout")) { sb.auth.signOut().then(function () { location.replace("/masuk"); }); } });
 
-  /* ---------- profil ---------- */
-  var emailOk = function (s) { return s; }; void emailOk;
-  function normWa(v) { v = (v || "").replace(/[\s\-().]/g, ""); if (!v) return ""; if (v[0] === "+") return v; if (v[0] === "0") return "+62" + v.slice(1); if (v.indexOf("62") === 0) return "+" + v; return v; }
+  /* ---------- profil: Account & Security Center (assets/account-center.js) ---------- */
   function bindProfile() {
-    $("#f-prof").addEventListener("submit", function (e) {
-      e.preventDefault(); $("#e-name").textContent = ""; $("#e-wa").textContent = "";
-      var n = $("#p-name").value.trim(), wa = normWa($("#p-wa").value), ok = true;
-      if (n.length < 2) { $("#e-name").textContent = "Isi nama lengkap Anda."; ok = false; }
-      if (wa && !/^\+[0-9]{8,15}$/.test(wa)) { $("#e-wa").textContent = "Nomor WhatsApp belum benar."; ok = false; }
-      if (!ok) return; var bt = $("#p-go"); bt.disabled = true; bt.textContent = "Menyimpan...";
-      sb.from("profiles").update({ full_name: n, whatsapp: wa || null }).eq("id", S.user.id).then(function (r) {
-        bt.disabled = false; bt.textContent = "Simpan perubahan";
-        if (r.error) return toast("Gagal menyimpan. Coba lagi.", "bad");
-        S.profile.full_name = n; S.profile.whatsapp = wa || null; head(); toast("Profil diperbarui.", "ok");
-      });
-    });
-    $("#f-pw").addEventListener("submit", function (e) {
-      e.preventDefault(); var p = $("#w-new").value; $("#e-pw").textContent = "";
-      if (p.length < 8 || !/[a-z]/i.test(p) || !/\d/.test(p)) { $("#e-pw").textContent = "Minimal 8 karakter, campur huruf dan angka."; return; }
-      var bt = $("#w-go"); bt.disabled = true; bt.textContent = "Memproses...";
-      sb.auth.updateUser({ password: p }).then(function (r) { bt.disabled = false; bt.textContent = "Perbarui kata sandi"; if (r.error) return toast("Gagal memperbarui kata sandi. Coba lagi.", "bad"); $("#w-new").value = ""; toast("Kata sandi diperbarui.", "ok"); });
+    var host = $("#ac-host");
+    if (!window.NMAccount) { host.innerHTML = '<div class="card"><h2>Tidak bisa memuat halaman</h2><p class="sub">Muat ulang halaman ini.</p></div>'; return; }
+    var plan = S.sub && S.sub.plan ? PLAN[S.sub.plan] : "";
+    /* data user terbaru dari server (status verifikasi & email baru yang menunggu konfirmasi); gagal -> pakai data sesi */
+    Promise.resolve(sb.auth.getUser()).then(function (r) { return r && r.data && r.data.user ? r.data.user : S.user; }, function () { return S.user; }).then(function (u) {
+      if (!$("#ac-host") || $("#ac-host") !== host) return;
+      window.NMAccount.mount(host, { sb: sb, mode: "customer", user: u, profile: S.profile, roleLabel: plan ? "Paket " + plan : "Pelanggan", toast: toast, onProfile: function (p) { S.profile.full_name = p.full_name; S.profile.whatsapp = p.whatsapp; head(); } });
     });
   }
 
