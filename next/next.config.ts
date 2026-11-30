@@ -35,6 +35,10 @@ const nextConfig: NextConfig = {
       { source: "/live/:path*", headers: legacyHeaders },
     ];
   },
+  // Situs lama: /<halaman>.html -> /<halaman> (setara .htaccess). Path bertitik tidak melewati middleware.
+  async redirects() {
+    return [{ source: "/:page(index|masuk|daftar|akun|buat|editor|pembayaran|paket|template|preview|lupa-password|atur-password|syarat-ketentuan|kebijakan-privasi|cari-teman|konten|portofolio|undangan|admin|admin-keamanan).html", destination: "/:page", permanent: false }];
+  },
   /**
    * Redirect URL lama (/paket -> /id/pricing, dst.) SENGAJA belum diaktifkan: ditambahkan per tahap, tepat saat halaman
    * penggantinya ada, agar tidak ada URL yang mengarah ke 404. Daftar pemetaan: docs/migration/01-audit-dan-rencana.md.

@@ -48,9 +48,13 @@ function alignHost(response: NextResponse, request: NextRequest) {
   }
 }
 
-/** Redirect 308 ke path di host permintaan (middleware Next menolak Location relatif). */
-function relRedirect(request: NextRequest, to: string) {
-  return NextResponse.redirect(new URL(to, request.nextUrl), 308);
+/**
+ * Redirect ke path di host permintaan (middleware Next menolak Location relatif). Pemetaan rute memakai 307 (sementara)
+ * agar tidak tersimpan permanen di cache browser saat pemetaan berubah (30 Nov: 308 /masuk -> /login versi lama
+ * tersimpan di browser lalu bertabrakan dengan /login -> /masuk). Garis miring akhir tetap 308.
+ */
+function relRedirect(request: NextRequest, to: string, status: 307 | 308 = 307) {
+  return NextResponse.redirect(new URL(to, request.nextUrl), status);
 }
 
 export default async function middleware(request: NextRequest) {
@@ -68,7 +72,7 @@ export default async function middleware(request: NextRequest) {
   }
   // skipTrailingSlashRedirect aktif (alamat folder build 3D wajib bergaris miring), jadi garis miring akhir halaman
   // aplikasi dibuang di sini, setara perilaku bawaan Next. Location relatif agar tidak mengarah ke host internal.
-  if (path.length > 1 && path.endsWith("/")) return relRedirect(request, (path.replace(/\/+$/, "") || "/") + search);
+  if (path.length > 1 && path.endsWith("/")) return relRedirect(request, (path.replace(/\/+$/, "") || "/") + search, 308);
   const nonce = makeNonce(), csp = buildCsp(nonce);
   const response = intl(request);
   alignHost(response, request);

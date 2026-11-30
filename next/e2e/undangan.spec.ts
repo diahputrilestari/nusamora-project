@@ -135,7 +135,7 @@ test.describe("pratinjau draft /preview", () => {
 test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
   test("folder build 3D: tanpa garis miring dialihkan, dengan garis miring dilayani + CSP halaman vanilla", async ({ page }) => {
     const r = await page.request.get("/assets-signature/invite/keraton-jawa", { maxRedirects: 0 });
-    expect(r.status()).toBe(308);
+    expect(r.status()).toBe(307);
     expect(new URL(r.headers()["location"]!, "http://localhost:3000").pathname).toBe("/assets-signature/invite/keraton-jawa/");
     const ok = await page.request.get("/assets-signature/invite/keraton-jawa/?demo=1");
     expect(ok.status()).toBe(200);
@@ -150,7 +150,7 @@ test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
   });
 
   test("venue live, tema 2D, dan path tak dikenal", async ({ page }) => {
-    expect((await page.request.get("/live", { maxRedirects: 0 })).status()).toBe(308);
+    expect((await page.request.get("/live", { maxRedirects: 0 })).status()).toBe(307);
     expect((await page.request.get("/live/")).status()).toBe(200);
     expect((await page.request.get("/assets/invite/themes/index.json")).status()).toBe(200);
     expect((await page.request.get("/assets-signature/invite/tema-palsu/")).status()).toBe(404);
@@ -168,7 +168,7 @@ test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
 
   test("URL lama vanilla: /masuk -> /login dengan next; /admin-keamanan tanpa sesi -> login", async ({ page }) => {
     const r = await page.request.get("/masuk?next=/admin", { maxRedirects: 0 });
-    expect(r.status()).toBe(308);
+    expect(r.status()).toBe(307);
     expect(new URL(r.headers()["location"]!, "http://localhost:3000").pathname + new URL(r.headers()["location"]!, "http://localhost:3000").search).toMatch(/^\/login\?next=(%2F|\/)admin$/);
     const k = await page.request.get("/admin-keamanan?page=x", { maxRedirects: 0 });
     expect(k.status()).toBe(307);
