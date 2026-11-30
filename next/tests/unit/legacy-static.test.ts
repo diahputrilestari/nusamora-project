@@ -69,6 +69,8 @@ test("mode vanilla (production): halaman situs lama disajikan apa adanya, setara
   assert.deepEqual(v("/en/pricing"), { type: "redirect", to: "/pricing" });
   // tetap: admin terlindung (/staff), /admin lama = alamat biasa (404 standar), undangan, aset
   assert.deepEqual(v("/staff"), { type: "rewrite", to: "/legacy-admin" });
+  // demo Essential & pratinjau pemilik memakai mesin undangan vanilla
+  assert.deepEqual(v("/undangan"), { type: "rewrite", to: "/vp/page/undangan" });
   assert.equal(v("/admin"), null);
   assert.deepEqual(v("/en/admin"), { type: "redirect", to: "/admin" });
   assert.equal(v("/uji-undangan"), null);

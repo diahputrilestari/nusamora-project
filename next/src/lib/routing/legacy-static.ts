@@ -23,7 +23,9 @@ const OLD_REDIRECTS: Record<string, string> = { "/masuk": "/login", "/daftar": "
 
 /** Halaman vanilla (berkas <nama>.html di root repo) yang dilayani di /<nama>. Admin dilayani route terlindung tersendiri. */
 export const VANILLA_PAGES = new Set(["masuk", "daftar", "akun", "buat", "editor", "pembayaran", "paket", "template", "preview",
-  "lupa-password", "atur-password", "syarat-ketentuan", "kebijakan-privasi", "cari-teman", "konten", "portofolio"]);
+  "lupa-password", "atur-password", "syarat-ketentuan", "kebijakan-privasi", "cari-teman", "konten", "portofolio",
+  // mesin undangan 2D: demo template Essential (/undangan?demo=1&theme=…) & pratinjau pemilik (/undangan?preview=<id>)
+  "undangan"]);
 /** Mode vanilla: URL rebuild Next (dari email/tautan yang sempat beredar) -> halaman vanilla setara. */
 const NEXT_TO_VANILLA: Record<string, string> = {
   "/login": "/masuk", "/register": "/daftar", "/dashboard": "/akun", "/create": "/buat", "/pricing": "/paket", "/templates": "/template",
