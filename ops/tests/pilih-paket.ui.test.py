@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         chk(f"[{tag}] tabel: RSVP, buku ucapan, statistik tamu semua paket", all(all("Tidak" not in x for x in mark(n)) for n in ("RSVP", "Buku ucapan", "Statistik tamu")))
         chk(f"[{tag}] 'Tidak termasuk' ada di Essential & Signature, dan memuat Virtual Venue", pg.locator(".pk-no").count() == 3 and "Virtual Venue" in pg.locator(".pk-no").first.inner_text())
         d = pg.locator(".pk-demo")
-        chk(f"[{tag}] tombol demo: Essential & Signature berupa tautan /preview?demo=, Luxe 'segera hadir' (tanpa template terbit)", d.count() == 3 and "/preview?demo=e1" in (d.nth(0).get_attribute("href") or "") and "/preview?demo=s1" in (d.nth(1).get_attribute("href") or "") and d.nth(2).get_attribute("aria-disabled") == "true")
+        chk(f"[{tag}] tombol katalog: tiap kartu 'Lihat katalog' mengarah ke /template?paket=", d.count() == 3 and all(("Lihat katalog" in d.nth(n).inner_text()) and (d.nth(n).get_attribute("href") or "") == "/template?paket=" + k for n, k in enumerate(("essential", "signature", "luxe"))))
         I = pg.inner_text(".pkinfo")
         chk(f"[{tag}] info harga/pajak, masa aktif, batas galeri, ganti paket & upgrade", all(x in I for x in ("tanpa biaya tambahan", "sejak pembayaran berhasil", "Batas galeri", "Upgrade paket setelah undangan dipublikasikan belum tersedia")))
         pg.locator("input[value=luxe]").check(force=True); pg.wait_for_selector(".pkc.on")
