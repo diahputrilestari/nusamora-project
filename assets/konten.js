@@ -50,7 +50,7 @@
     meta("og:type", o.og || "website", "property"); meta("og:site_name", "NusaMora", "property"); meta("og:title", o.title, "property"); meta("og:description", o.description || "", "property"); meta("og:locale", o.lang === "en" ? "en_US" : "id_ID", "property");
     if (o.canonical) meta("og:url", o.canonical, "property");
     /* gambar berbagi: thumbnail artikel bila ada, jika tidak gambar merek bawaan (halaman yang diindeks tidak boleh tanpa og:image) */
-    var im = o.image || (o.noindex ? "" : origin + "/assets/og-nusamora.png");
+    var im = o.image || (o.noindex ? "" : origin + "/assets/og/nusamora-og-1200x630.jpg");
     meta("twitter:card", im ? "summary_large_image" : "summary"); meta("twitter:title", o.title); meta("twitter:description", o.description || "");
     if (im) { meta("og:image", im, "property"); meta("twitter:image", im); }
     if (o.ld) { var s = d.createElement("script"); s.type = "application/ld+json"; s.setAttribute("data-ld", "1"); s.textContent = JSON.stringify(o.ld).replace(/</g, "\\u003c"); d.head.appendChild(s); }

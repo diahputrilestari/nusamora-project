@@ -46,6 +46,11 @@ FAQ = [
 SUPPORT_HOURS = [("Senin sampai Jumat", "09.00 - 17.00 WIB"), ("Sabtu", "09.00 - 15.00 WIB"), ("Minggu dan hari libur", "Tutup")]
 SEO_TITLE = "NusaMora | Undangan Digital Interaktif & Template Premium"
 SEO_DESC = "Buat undangan digital interaktif untuk pernikahan, ulang tahun, dan acara lain. Template unik, link pribadi per tamu, RSVP, dan buku ucapan. Mulai Rp79.000."
+# Pratinjau tautan (WhatsApp/sosial). Gambar: ops/brand/build-og-image.py (1200x630, JPEG < 300 KB).
+OG_TITLE = "NusaMora — Undangan Digital Interaktif"
+OG_DESC = "Ciptakan undangan digital yang elegan, personal, dan interaktif untuk momen istimewa Anda."
+OG_IMAGE = f"{SITE}/assets/og/nusamora-og-1200x630.jpg"
+OG_ALT = "Logo NusaMora — Undangan Digital Interaktif"
 
 # ---------------------------------------------------------------- ICONS
 IC = {
@@ -435,10 +440,10 @@ def head_meta():
 <meta name="keywords" content="undangan digital, undangan pernikahan digital, undangan online, undangan digital interaktif, undangan ulang tahun digital, template undangan digital">
 <meta name="theme-color" content="#6a34b6"><meta name="color-scheme" content="light">
 <link rel="canonical" href="{SITE}/">
-<meta property="og:type" content="website"><meta property="og:locale" content="id_ID"><meta property="og:site_name" content="NusaMora">
-<meta property="og:title" content="{SEO_TITLE}"><meta property="og:description" content="{E(SEO_DESC)}"><meta property="og:url" content="{SITE}/">
-<meta property="og:image" content="{SITE}/assets/og-nusamora.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Tampilan undangan digital interaktif NusaMora di laptop dan ponsel">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{SEO_TITLE}"><meta name="twitter:description" content="{E(SEO_DESC)}"><meta name="twitter:image" content="{SITE}/assets/og-nusamora.png">'''
+<meta property="og:type" content="website"><meta property="og:site_name" content="NusaMora"><meta property="og:locale" content="id_ID">
+<meta property="og:title" content="{OG_TITLE}"><meta property="og:description" content="{E(OG_DESC)}"><meta property="og:url" content="{SITE}/">
+<meta property="og:image" content="{OG_IMAGE}"><meta property="og:image:secure_url" content="{OG_IMAGE}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{OG_ALT}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{OG_TITLE}"><meta name="twitter:description" content="{E(OG_DESC)}"><meta name="twitter:image" content="{OG_IMAGE}"><meta name="twitter:image:alt" content="{OG_ALT}">'''
 
 def build_project(out):
     os.makedirs(f"{out}/assets", exist_ok=True)

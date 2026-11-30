@@ -21,7 +21,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     title: { default: t("title"), template: `%s | NusaMora` },
     description: t("description"),
     alternates: { canonical: locale === "id" ? "/" : `/${locale}`, languages: { id: "/", en: "/en", "x-default": "/" } },
-    openGraph: { title: t("title"), description: t("description"), locale: locale === "id" ? "id_ID" : "en_US", type: "website", siteName: "NusaMora" },
+    // Gambar pratinjau tautan bersama situs vanilla (ops/brand/build-og-image.py): publik, HTTPS, 1200x630, JPEG < 300 KB.
+    openGraph: { title: t("title"), description: t("description"), locale: locale === "id" ? "id_ID" : "en_US", type: "website", siteName: "NusaMora",
+      images: [{ url: "/assets/og/nusamora-og-1200x630.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "Logo NusaMora — Undangan Digital Interaktif" }] },
+    twitter: { card: "summary_large_image", title: t("title"), description: t("description"), images: ["/assets/og/nusamora-og-1200x630.jpg"] },
   };
 }
 
