@@ -64,6 +64,14 @@ jobs:
           curl -s -o /dev/null -w 'login -> %{redirect_url}\n' http://localhost:3100/login
           # Panel admin di /staff: tanpa sesi = 404 standar persis seperti alamat acak; /admin lama juga 404
           acak=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/zz-tidak-ada-xyz); echo "acak -> $acak"; [ "$acak" = "404" ]
+          # Halaman 404 NusaMora identik untuk alamat satu segmen, bertingkat, dan panel admin tanpa sesi
+          a=$(curl -s http://localhost:3100/zz-tidak-ada-xyz | sed 's/nonce="[^"]*"//g' | sha256sum); b=$(curl -s http://localhost:3100/a/b/c | sed 's/nonce="[^"]*"//g' | sha256sum)
+          c=$(curl -s http://localhost:3100/staff | sed 's/nonce="[^"]*"//g' | sha256sum); d=$(curl -s http://localhost:3100/staff/keamanan | sed 's/nonce="[^"]*"//g' | sha256sum)
+          [ "$a" = "$b" ] && [ "$a" = "$c" ] && [ "$a" = "$d" ] || { echo "::error::isi halaman 404 berbeda antar-jenis alamat"; exit 1; }
+          curl -s http://localhost:3100/a/b/c | grep -q "Sepertinya Anda tersesat" || { echo "::error::desain 404 tidak terpasang"; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/a/b/c)" = "404"
+          curl -s -o /dev/null -w 'nm-404.css %{http_code} %{content_type}\n' http://localhost:3100/nm-404.css
+          curl -s -o /dev/null -w 'nm-404.svg %{http_code} %{content_type}\n' http://localhost:3100/nm-404.svg
           for p in /staff /staff/keamanan /admin /en/admin /admin-keamanan /admin.html /legacy-admin; do
             c=$(curl -s -o /dev/null -w '%{http_code}' -L "http://localhost:3100$p"); echo "$p -> $c"; [ "$c" = "404" ] || { echo "::error::$p $c (harus 404)"; exit 1; }
           done

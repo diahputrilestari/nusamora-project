@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { getPublicInvitation, mediaUrl, obj, text } from "@/features/invitations/public";
 import { BOOT_MARKUP, NOSCRIPT_MARKUP } from "@/features/invitations/shell-markup";
+import { notFoundResponse } from "@/features/not-found/design";
 
 /**
  * Undangan publik `/<slug>` dirender oleh mesin undangan 2D yang sudah teruji di situs vanilla (assets/invite/core,
@@ -39,10 +40,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ locale:
   const nonce = (await headers()).get("x-nonce") ?? "";
   const inv = await getPublicInvitation(slug);
 
-  if (!inv) {
-    return page(nonce, "<title>Halaman tidak ditemukan | NusaMora</title>",
-      `<div class="boot"><div><h1>Halaman tidak ditemukan</h1><p>Undangan ini belum dipublikasikan, sudah berakhir masa aktifnya, atau alamatnya salah ketik.</p><a href="/">Ke NusaMora</a></div></div>`, 404);
-  }
+  // Tidak aktif/kedaluwarsa/salah ketik: 404 sungguhan dengan halaman 404 NusaMora (sama dengan alamat tak dikenal lain).
+  if (!inv) return notFoundResponse(nonce);
 
   const c = obj(inv.content), names = obj(c.names), photos = obj(c.photos);
   const heading = [text(names.a, 80), text(names.b, 80)].filter(Boolean).join(" & ") || text(inv.title, 120) || "Undangan";

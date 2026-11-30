@@ -1,3 +1,4 @@
+import { notFoundResponse } from "@/features/not-found/design";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { VANILLA_PAGES } from "@/lib/routing/legacy-static";
@@ -17,8 +18,7 @@ function html(file: string, status = 200) {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=0, must-revalidate" },
   });
 }
-const notFound = () => new Response("<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><title>Halaman tidak ditemukan | NusaMora</title></head><body><h1>Halaman tidak ditemukan</h1><p><a href=\"/\">Kembali ke beranda</a></p></body></html>",
-  { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
+const notFound = () => notFoundResponse();
 
 export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const [kind, ...rest] = (await params).path ?? [];

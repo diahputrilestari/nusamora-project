@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAdminContext, getCurrentUser } from "@/lib/auth/session";
+import { notFoundDocument } from "@/features/not-found/design";
 
 /**
  * Panel admin = panel admin vanilla yang sudah selesai dan teruji (assets/admin*.js, RPC admin_* dengan izin + MFA
@@ -9,7 +10,8 @@ import { getAdminContext, getCurrentUser } from "@/lib/auth/session";
  * tidak terkirim). Sesi dibagi dengan aplikasi Next lewat adaptor cookie di /assets/config.js (NM_CONFIG.AUTH_STORAGE).
  */
 
-const NOT_FOUND = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Halaman tidak ditemukan | NusaMora</title></head><body><h1>Halaman tidak ditemukan</h1><p><a href="/">Kembali ke beranda</a></p></body></html>`;
+// 404 sama persis dengan alamat tak dikenal lain (features/not-found/design.ts) agar panel tak bisa dibedakan.
+const NOT_FOUND = notFoundDocument();
 const headers = (ct: string) => ({ "Content-Type": ct, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" });
 
 /** Editor 3D lanjutan (Signature/Luxe): cukup login; kepemilikan undangan ditegakkan RLS + RPC save_invitation. */
