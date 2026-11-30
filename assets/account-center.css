@@ -7,6 +7,8 @@
 /* header profil */
 .ac-hero{display:flex;align-items:center;gap:clamp(16px,3vw,26px);padding:clamp(18px,3vw,28px);border-radius:24px;border:1px solid var(--line);background:linear-gradient(120deg,#F3ECFD 0%,var(--ac-ivory) 100%);box-shadow:var(--shadow);min-width:0}
 .ac-av{flex:none;display:grid;place-items:center;width:clamp(64px,10vw,88px);aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--deep));color:#fff;font:700 clamp(28px,4.4vw,38px) var(--display);box-shadow:0 0 0 5px #fff,0 14px 26px -12px rgba(117,82,168,.75)}
+.ac-av{overflow:hidden}.ac-av img{display:block;width:100%;height:100%;object-fit:cover}.ac-av.has{background:var(--lilac)}
+.ac-av-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}.ac-av-act .btn{min-height:44px}.ac-av-act .btn .ac-ic{margin-right:2px}.ac-av-act .ac-st{flex:1 1 160px}.ac-av-h{margin:8px 0 0}
 .ac-id{min-width:0}.ac-id h2{font:700 clamp(21px,3vw,26px)/1.2 var(--display);margin:0;overflow-wrap:anywhere;color:var(--ink)}
 .ac-mail{margin:4px 0 12px;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 .ac-badges{display:flex;flex-wrap:wrap;gap:8px}

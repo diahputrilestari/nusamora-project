@@ -13,11 +13,12 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 STUB = r"""window.__c=[];
 function ok(d){return Promise.resolve({data:d===undefined?null:d,error:null})}
 var PROFILE={full_name:'Rani Uji',whatsapp:null,created_at:'2026-11-04T10:00:00Z'};
-function tbl(t){var st={op:'select',row:null};var o={};
- ['select','order','range','or','in','eq','limit','neq','gte','lte'].forEach(function(m){o[m]=function(){return o}});
+function tbl(t){var st={op:'select',row:null,cols:''};var o={};
+ ['order','range','or','in','eq','limit','neq','gte','lte'].forEach(function(m){o[m]=function(){return o}});o.select=function(c){st.cols=c||'';return o};
  o.update=function(r){st.op='update';st.row=r;return o};o.upsert=function(r,opt){st.op='upsert';st.row=r;window.__c.push(['upsert:'+t,r,opt]);return o};
  function res(){
-  if(t==='profiles'){if(st.op==='update'){window.__c.push(['update:profiles',st.row]);if(window.__FAILSAVE)return{data:null,error:{message:'x'}};Object.assign(PROFILE,st.row);return{data:null,error:null}}return{data:PROFILE,error:null}}
+  if(t==='profiles'){if(st.op==='update'){window.__c.push(['update:profiles',st.row]);if(window.__FAILSAVE)return{data:null,error:{message:'x'}};if('avatar_path' in st.row){if(window.__AVFAIL==='db')return{data:null,error:{message:'x'}};PROFILE.avatar_path=st.row.avatar_path;return{data:null,error:null}}Object.assign(PROFILE,st.row);return{data:null,error:null}}
+   if(st.cols==='avatar_path'){if(window.__AV!=='ready')return{data:null,error:{code:'42703',message:'column profiles.avatar_path does not exist'}};return{data:{avatar_path:PROFILE.avatar_path||null},error:null}}return{data:PROFILE,error:null}}
   if(t==='notif_preferences'){if(st.op==='upsert')return{data:null,error:null};
    if(window.__NP==='missing')return{data:null,error:{code:'PGRST205',message:'no table'}};return{data:window.__NPROW||null,error:null}}
   return{data:[],error:null}}
@@ -25,6 +26,7 @@ function tbl(t){var st={op:'select',row:null};var o={};
  o.then=function(a,b){return Promise.resolve(res()).then(a,b)};return o}
 var USER={id:'u1',email:'a@b.co',email_confirmed_at:'2026-11-04T10:00:00Z',created_at:'2026-11-04T10:00:00Z',user_metadata:{}};
 window.supabase={createClient:function(){return{from:tbl,rpc:function(n){return ok(null)},
+ storage:{from:function(b){return{upload:function(p,blob,opt){window.__c.push(['upload',b,p,opt,blob.size,blob.type]);return window.__AVFAIL==='up'?Promise.resolve({data:null,error:{message:'x'}}):ok({path:p})},remove:function(a){window.__c.push(['remove',b,a]);return ok([])},createSignedUrl:function(p){return ok({signedUrl:'/assets/img/jawa-tengah-s1.webp?p='+encodeURIComponent(p)})}}}},
  functions:{invoke:function(){return ok({})}},
  auth:{getSession:function(){return Promise.resolve({data:{session:{access_token:'t',user:USER}}})},
   getUser:function(){return Promise.resolve({data:{user:Object.assign({},USER,window.__NEWEMAIL?{new_email:window.__NEWEMAIL}:{})}})},
@@ -32,6 +34,11 @@ window.supabase={createClient:function(){return{from:tbl,rpc:function(n){return 
   signInWithPassword:function(o){window.__c.push(['signin',o.email]);return Promise.resolve(o.password==='lama12345'?{data:{session:{}},error:null}:{data:null,error:{status:400,code:'invalid_credentials',message:'Invalid login credentials'}})},
   updateUser:function(o,opt){window.__c.push(['updateUser',o,opt]);if(o.password==='Sama12345!'&&0)return Promise.resolve({error:{code:'same_password'}});if(o.email==='dipakai@x.id')return Promise.resolve({data:null,error:{code:'email_exists',status:422,message:'x'}});return Promise.resolve({data:{user:{new_email:o.email}},error:null})},
   resend:function(o){window.__c.push(['resend',o]);return Promise.resolve({error:null})}}}}};"""
+import struct, zlib
+def png(w=640, h=360):
+    raw = b"".join(b"\x00" + b"".join(bytes([x * 255 // w, y * 255 // h, 160]) for x in range(w)) for y in range(h))
+    def ch(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw)) + ch(b"IEND", b"")
 ok_n = bad_n = 0
 def chk(n, c, d=""):
     global ok_n, bad_n
@@ -114,6 +121,33 @@ with sync_playwright() as pw:
     pg.click("#nt-go"); pg.wait_for_selector("#ac-st-nt.ok"); up = calls(pg, "upsert:notif_preferences")
     chk("simpan -> upsert notif_preferences (user_id sendiri, onConflict user_id)", len(up) == 1 and up[0][1] == {"user_id": "u1", "email_pengumuman": False, "wa_pengumuman": True, "email_pengingat": False, "wa_pengingat": True} and up[0][2] == {"onConflict": "user_id"}, up)
     chk("tanpa galat JS (notifikasi aktif)", not errs, errs); pg.close()
+    # ---------- foto profil ----------
+    pg, errs = page(b, 1280, 900, "window.__NP='missing'")
+    chk("foto: kolom/bucket belum ada di server -> keterangan jujur, tanpa tombol unggah palsu", "belum aktif di server" in pg.inner_text("#ac-hero") and pg.locator("#av-pick").count() == 0); pg.close()
+    pg, errs = page(b, 1280, 900, "window.__NP='missing';window.__AV='ready'")
+    pg.wait_for_selector("#av-pick")
+    chk("foto: tombol Unggah foto + inisial saat belum ada foto", "Unggah foto" in pg.inner_text("#av-pick") and pg.locator("#av-rm").count() == 0 and pg.locator(".ac-av img").count() == 0)
+    pg.set_input_files("#av-file", {"name": "x.txt", "mimeType": "text/plain", "buffer": b"halo"}); pg.wait_for_selector("#ac-st-av.bad")
+    chk("foto: format salah ditolak di klien, tanpa unggah", "Format tidak didukung" in pg.inner_text("#ac-st-av") and not calls(pg, "upload"))
+    pg.set_input_files("#av-file", {"name": "foto.png", "mimeType": "image/png", "buffer": png()}); pg.wait_for_selector(".ac-av img", timeout=10000)
+    up = calls(pg, "upload")
+    chk("foto: diunggah ke bucket privat avatars, folder user sendiri, JPEG < 1 MB", len(up) == 1 and up[0][1] == "avatars" and re.fullmatch(r"u1/\d+\.jpg", up[0][2]) and up[0][3]["contentType"] == "image/jpeg" and up[0][3]["upsert"] is False and 0 < up[0][4] < 1048576, up)
+    pa = [c for c in calls(pg, "update:profiles") if "avatar_path" in c[1]]
+    chk("foto: profiles.avatar_path diperbarui ke path yang sama", len(pa) == 1 and pa[0][1]["avatar_path"] == up[0][2], pa)
+    chk("foto: tampil memakai signed URL + alt, tombol berubah jadi Ubah/Hapus", "p=" in pg.get_attribute(".ac-av img", "src") and "Foto profil" in pg.get_attribute(".ac-av img", "alt") and "Ubah foto" in pg.inner_text("#av-pick") and pg.locator("#av-rm").count() == 1)
+    pg.click("#av-rm"); chk("foto: hapus meminta konfirmasi dulu", "Yakin" in pg.inner_text("#av-rm") and not [c for c in calls(pg, "update:profiles") if c[1].get("avatar_path") is None and "avatar_path" in c[1]])
+    pg.click("#av-rm"); pg.wait_for_function("document.querySelectorAll('.ac-av img').length===0")
+    rm = calls(pg, "remove")
+    chk("foto: hapus -> avatar_path null, berkas dihapus dari bucket, kembali ke inisial", rm and rm[-1][2] == [up[0][2]] and pg.inner_text(".ac-av").strip() == "R" and "Unggah foto" in pg.inner_text("#av-pick"), rm)
+    chk("foto: tanpa galat JS", not errs, errs); pg.close()
+    pg, errs = page(b, 1280, 900, "window.__NP='missing';window.__AV='ready';window.__AVFAIL='up'")
+    pg.wait_for_selector("#av-pick"); pg.set_input_files("#av-file", {"name": "foto.png", "mimeType": "image/png", "buffer": png()}); pg.wait_for_selector("#ac-st-av.bad")
+    chk("foto: unggah gagal -> pesan galat, tombol aktif lagi, profil tidak diubah", "Gagal mengunggah" in pg.inner_text("#ac-st-av") and not pg.is_disabled("#av-pick") and not [c for c in calls(pg, "update:profiles") if "avatar_path" in c[1]]); pg.close()
+    pg, errs = page(b, 1280, 900, "window.__NP='missing';window.__AV='ready';window.__AVFAIL='db'")
+    pg.wait_for_selector("#av-pick"); pg.set_input_files("#av-file", {"name": "foto.png", "mimeType": "image/png", "buffer": png()}); pg.wait_for_selector("#ac-st-av.bad")
+    chk("foto: simpan ke profil gagal -> berkas yang baru diunggah dibersihkan", len(calls(pg, "remove")) == 1 and calls(pg, "remove")[0][2] == [calls(pg, "upload")[0][2]]); pg.close()
+    pg, errs = page(b, 390, 844, "window.__NP='missing';window.__AV='ready';PROFILE_AV=1")
+    pg.wait_for_selector("#av-pick"); chk("foto: [ponsel] tombol unggah muat, tanpa scroll samping", pg.evaluate("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1") and pg.evaluate("document.querySelector('#av-pick').getBoundingClientRect().height>=40")); pg.close()
     # ---------- galat simpan profil ----------
     pg, errs = page(b, 1280, 900, "window.__NP='missing';window.__FAILSAVE=true")
     pg.fill("#p-name", "Nama Lain"); pg.click("#p-go"); pg.wait_for_selector("#ac-st-prof.bad")

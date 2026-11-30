@@ -64,6 +64,32 @@ insert into public.notif_outbox (event, channel, recipient_kind, user_id, to_add
 select pg_temp.ok('B10 tanpa baris preferensi -> pending', (select status = 'pending' from public.notif_outbox where dedupe_key = 'uji-pref:9'));
 select pg_temp.ok('B11 pelanggan tidak bisa menulis ke antrean', (select not has_table_privilege('authenticated', 'public.notif_outbox', 'insert')));
 
+-- D. Foto profil: kolom, constraint, bucket privat, RLS storage
+insert into public.profiles (id, full_name) values ('c1111111-1111-4111-8111-111111111111', 'Uji Satu'), ('c2222222-2222-4222-8222-222222222222', 'Uji Dua') on conflict (id) do nothing;
+select pg_temp.ok('D1 bucket avatars privat, batas 1 MB, hanya png/jpeg/webp', (select not public and file_size_limit = 1048576 and allowed_mime_types @> array['image/jpeg','image/png','image/webp'] and cardinality(allowed_mime_types) = 3 from storage.buckets where id = 'avatars'));
+select pg_temp.as_user('c1111111-1111-4111-8111-111111111111');
+update public.profiles set avatar_path = 'c1111111-1111-4111-8111-111111111111/a1.jpg' where id = 'c1111111-1111-4111-8111-111111111111';
+select pg_temp.ok('D2 pelanggan bisa menunjuk avatar di foldernya sendiri', (select avatar_path = 'c1111111-1111-4111-8111-111111111111/a1.jpg' from public.profiles where id = 'c1111111-1111-4111-8111-111111111111'));
+select pg_temp.ok('D3 tidak bisa menunjuk ke folder pengguna lain', pg_temp.err($q$update public.profiles set avatar_path = 'c2222222-2222-4222-8222-222222222222/a.jpg' where id = 'c1111111-1111-4111-8111-111111111111'$q$) <> 'LOLOS');
+select pg_temp.ok('D4 path traversal ditolak', pg_temp.err($q$update public.profiles set avatar_path = 'c1111111-1111-4111-8111-111111111111/../x.jpg' where id = 'c1111111-1111-4111-8111-111111111111'$q$) <> 'LOLOS');
+update public.profiles set avatar_path = null where id = 'c1111111-1111-4111-8111-111111111111';
+select pg_temp.ok('D5 foto bisa dihapus (avatar_path null)', (select avatar_path is null from public.profiles where id = 'c1111111-1111-4111-8111-111111111111'));
+insert into storage.objects (bucket_id, name, owner) values ('avatars', 'c1111111-1111-4111-8111-111111111111/a1.jpg', 'c1111111-1111-4111-8111-111111111111');
+select pg_temp.ok('D6 unggah ke folder sendiri diizinkan', (select count(*) = 1 from storage.objects where bucket_id = 'avatars' and name = 'c1111111-1111-4111-8111-111111111111/a1.jpg'));
+select pg_temp.ok('D7 unggah ke folder orang lain ditolak', pg_temp.err($q$insert into storage.objects (bucket_id, name, owner) values ('avatars', 'c2222222-2222-4222-8222-222222222222/x.jpg', 'c1111111-1111-4111-8111-111111111111')$q$) <> 'LOLOS');
+select pg_temp.ok('D8 subfolder bersarang ditolak', pg_temp.err($q$insert into storage.objects (bucket_id, name, owner) values ('avatars', 'c1111111-1111-4111-8111-111111111111/a/b.jpg', 'c1111111-1111-4111-8111-111111111111')$q$) <> 'LOLOS');
+reset role;
+insert into storage.objects (bucket_id, name, owner) values ('avatars', 'c2222222-2222-4222-8222-222222222222/milik-dua.jpg', 'c2222222-2222-4222-8222-222222222222');
+select pg_temp.as_user('c1111111-1111-4111-8111-111111111111');
+select pg_temp.ok('D9 hanya melihat berkas sendiri', (select count(*) = 1 and bool_and(name like 'c1111111%') from storage.objects where bucket_id = 'avatars'));
+delete from storage.objects where bucket_id = 'avatars' and name = 'c2222222-2222-4222-8222-222222222222/milik-dua.jpg';
+reset role;
+select pg_temp.ok('D10 tidak bisa menghapus berkas orang lain', (select count(*) = 1 from storage.objects where name = 'c2222222-2222-4222-8222-222222222222/milik-dua.jpg'));
+select pg_temp.as_user('c1111111-1111-4111-8111-111111111111');
+delete from storage.objects where bucket_id = 'avatars' and name = 'c1111111-1111-4111-8111-111111111111/a1.jpg';
+reset role;
+select pg_temp.ok('D11 bisa menghapus berkas sendiri', (select count(*) = 0 from storage.objects where name = 'c1111111-1111-4111-8111-111111111111/a1.jpg'));
+
 -- C. Idempoten: berkas dapat diterapkan ulang tanpa galat dan tanpa menghapus data
 \i backend/account-security-center.sql
 select pg_temp.ok('C1 diterapkan ulang: data tetap ada', (select count(*) = 2 from public.notif_preferences where user_id in ('c1111111-1111-4111-8111-111111111111', 'c2222222-2222-4222-8222-222222222222')));

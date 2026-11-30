@@ -61,3 +61,34 @@ revoke all on function public.notif_outbox_respect_prefs() from public, anon, au
 
 drop trigger if exists notif_outbox_prefs_trg on public.notif_outbox;
 create trigger notif_outbox_prefs_trg before insert on public.notif_outbox for each row execute function public.notif_outbox_respect_prefs();
+
+-- ============================================================================================================
+-- Foto profil. Bucket PRIVAT 'avatars' (tampil lewat signed URL berumur pendek), satu folder per pengguna: avatars/<user_id>/<berkas>.
+--  * Hanya pemilik yang bisa membaca/mengunggah/mengubah/menghapus berkasnya (RLS storage.objects berdasarkan folder = auth.uid()).
+--  * Tipe dibatasi png/jpeg/webp, maksimal 1 MB (browser mengecilkan ke 512x512 JPEG dan membuang metadata EXIF sebelum unggah).
+--  * profiles.avatar_path hanya boleh menunjuk ke folder milik pengguna itu sendiri (CHECK), jadi tidak bisa diarahkan ke berkas orang lain.
+-- ============================================================================================================
+alter table public.profiles add column if not exists avatar_path text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_avatar_path_own_folder' and conrelid = 'public.profiles'::regclass) then
+    alter table public.profiles add constraint profiles_avatar_path_own_folder
+      check (avatar_path is null or (avatar_path like id::text || '/%' and char_length(avatar_path) <= 200 and avatar_path !~ '\.\.'));
+  end if;
+end $$;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', false, 1048576, array['image/png','image/jpeg','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = 1048576, allowed_mime_types = array['image/png','image/jpeg','image/webp'];
+
+drop policy if exists "avatars baca sendiri" on storage.objects;
+create policy "avatars baca sendiri" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);
+drop policy if exists "avatars unggah sendiri" on storage.objects;
+create policy "avatars unggah sendiri" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text and split_part(name, '/', 3) = '');
+drop policy if exists "avatars ubah sendiri" on storage.objects;
+create policy "avatars ubah sendiri" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text) with check (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);
+drop policy if exists "avatars hapus sendiri" on storage.objects;
+create policy "avatars hapus sendiri" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);

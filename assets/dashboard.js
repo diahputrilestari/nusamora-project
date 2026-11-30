@@ -516,7 +516,7 @@
     /* data user terbaru dari server (status verifikasi & email baru yang menunggu konfirmasi); gagal -> pakai data sesi */
     Promise.resolve(sb.auth.getUser()).then(function (r) { return r && r.data && r.data.user ? r.data.user : S.user; }, function () { return S.user; }).then(function (u) {
       if (!$("#ac-host") || $("#ac-host") !== host) return;
-      window.NMAccount.mount(host, { sb: sb, mode: "customer", user: u, profile: S.profile, roleLabel: plan ? "Paket " + plan : "Pelanggan", toast: toast, onProfile: function (p) { S.profile.full_name = p.full_name; S.profile.whatsapp = p.whatsapp; head(); } });
+      window.NMAccount.mount(host, { sb: sb, mode: "customer", user: u, profile: S.profile, roleLabel: plan ? "Paket " + plan : "Pelanggan", toast: toast, onProfile: function (p) { S.profile.full_name = p.full_name; S.profile.whatsapp = p.whatsapp; head(); }, onAvatar: function (u) { var c = $("#chip-i"); if (!c) return; if (u) { c.style.backgroundImage = "url(\"" + String(u).replace(/["\\\n]/g, "") + "\")"; c.style.backgroundSize = "cover"; c.style.backgroundPosition = "center"; c.style.color = "transparent"; } else { c.removeAttribute("style"); } } });
     });
   }
 

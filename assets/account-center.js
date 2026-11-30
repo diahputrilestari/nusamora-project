@@ -21,6 +21,7 @@
     bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6C3.8 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
     check: '<path d="M5 12.5l4.2 4.2L19 7"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', shield: '<path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>'
   };
   function ico(n) { return '<svg class="ac-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || "") + "</svg>"; }
@@ -54,6 +55,7 @@
     var toast = o.toast || function () { };
     var base = { name: profile.full_name || "", wa: profile.whatsapp || "" };
     var prefs = { state: "loading", vals: null, saved: null };
+    var av = { state: "loading", path: "", url: "" };
     var $ = function (s) { return host.querySelector(s); };
 
     function verified() { return !!user.email_confirmed_at; }
@@ -64,7 +66,7 @@
       host.innerHTML =
         '<div class="ac" data-mode="' + mode + '">' +
         '<div class="ac-top"><h1>Akun &amp; Keamanan</h1><p class="sub">Kelola profil, keamanan akun, dan preferensi notifikasi Anda.</p></div>' +
-        '<section class="ac-hero" id="ac-hero" aria-label="Ringkasan akun"></section>' +
+        '<section class="ac-hero" id="ac-hero" aria-label="Ringkasan akun"></section><input type="file" id="av-file" accept="image/jpeg,image/png,image/webp" hidden>' +
         '<nav class="ac-nav" aria-label="Bagian pengaturan akun"><button type="button" data-go="ac-s-profil">' + ico("user") + 'Informasi Profil</button><button type="button" data-go="ac-s-aman">' + ico("shield") + 'Keamanan Akun</button><button type="button" data-go="ac-s-notif">' + ico("bell") + 'Preferensi Notifikasi</button></nav>' +
         '<section class="ac-sec" id="ac-s-profil" aria-labelledby="ac-h-profil"><div class="ac-sec-h"><span class="ac-sec-i">' + ico("user") + '</span><div><h2 id="ac-h-profil">Informasi Profil</h2><p>Data yang kami pakai untuk akun dan komunikasi dengan Anda.</p></div></div><div id="ac-profil"></div></section>' +
         '<section class="ac-sec" id="ac-s-aman" aria-labelledby="ac-h-aman"><div class="ac-sec-h"><span class="ac-sec-i">' + ico("shield") + '</span><div><h2 id="ac-h-aman">Keamanan Akun</h2><p>Email, kata sandi, dan sesi masuk. Perubahan diproses oleh Supabase Auth.</p></div></div>' +
@@ -78,11 +80,64 @@
     function hero() {
       var n = displayName();
       $("#ac-hero").innerHTML =
-        '<div class="ac-av" aria-hidden="true">' + esc(n.charAt(0).toUpperCase()) + "</div>" +
+        '<div class="ac-av' + (av.url ? " has" : "") + '">' + (av.url ? '<img src="' + esc(av.url) + '" alt="Foto profil ' + esc(n) + '" width="88" height="88">' : '<span aria-hidden="true">' + esc(n.charAt(0).toUpperCase()) + "</span>") + "</div>" +
         '<div class="ac-id"><h2>' + esc(n) + '</h2><p class="ac-mail">' + esc(user.email || "") + "</p>" +
         '<div class="ac-badges">' + (verified() ? '<span class="ac-b ok">' + ico("check") + "Email terverifikasi</span>" : '<span class="ac-b warn">Email belum diverifikasi</span>') +
         (o.roleLabel ? '<span class="ac-b">' + esc(o.roleLabel) + "</span>" : "") +
-        ((profile.created_at || user.created_at) ? '<span class="ac-b soft">Bergabung ' + esc(dateId(profile.created_at || user.created_at)) + "</span>" : "") + "</div></div>";
+        ((profile.created_at || user.created_at) ? '<span class="ac-b soft">Bergabung ' + esc(dateId(profile.created_at || user.created_at)) + "</span>" : "") + "</div>" +
+        (av.state === "ready" ? '<div class="ac-av-act"><button type="button" class="btn o sm" id="av-pick">' + ico("camera") + (av.path ? "Ubah foto" : "Unggah foto") + "</button>" + (av.path ? '<button type="button" class="btn o sm bad" id="av-rm">Hapus foto</button>' : "") + '<span class="ac-st" id="ac-st-av" role="status" aria-live="polite"></span></div><p class="ac-hint ac-av-h">JPG, PNG, atau WebP. Foto dipotong persegi dan dikecilkan otomatis.</p>'
+          : av.state === "unavailable" ? '<p class="ac-hint ac-av-h" role="status">Unggah foto profil belum aktif di server.</p>' : "") + "</div>";
+    }
+    function avStatus(t, k) { var e = $("#ac-st-av"); if (e) { e.className = "ac-st" + (k ? " " + k : ""); e.textContent = t; } }
+    function avBusy(on, label) { var b = $("#av-pick"), r = $("#av-rm"); if (b) { b.disabled = on; if (label) b.lastChild.textContent = label; } if (r) r.disabled = on; }
+    /* Kecilkan di browser: potong persegi tengah 512x512, JPEG (membuang metadata EXIF/lokasi), putih di belakang transparansi. */
+    function shrink(file) {
+      return new Promise(function (res, rej) {
+        function draw(img, w, h) {
+          var c = d.createElement("canvas"), n = Math.min(w, h), x = (w - n) / 2, y = (h - n) / 2; c.width = c.height = 512;
+          var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512); g.imageSmoothingQuality = "high"; g.drawImage(img, x, y, n, n, 0, 0, 512, 512);
+          c.toBlob(function (b) { if (b && b.size > 900 * 1024) c.toBlob(function (b2) { b2 ? res(b2) : rej(); }, "image/jpeg", 0.7); else b ? res(b) : rej(); }, "image/jpeg", 0.86);
+        }
+        if (window.createImageBitmap) { createImageBitmap(file).then(function (bm) { draw(bm, bm.width, bm.height); }, rej); return; }
+        var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { URL.revokeObjectURL(u); draw(im, im.naturalWidth, im.naturalHeight); }; im.onerror = function () { URL.revokeObjectURL(u); rej(); }; im.src = u;
+      });
+    }
+    function signed(path) { return Promise.resolve(sb.storage.from("avatars").createSignedUrl(path, 3600)).then(function (r) { return r && r.data && r.data.signedUrl ? r.data.signedUrl : ""; }, function () { return ""; }); }
+    function setAvatar(path, url) { av.path = path; av.url = url; hero(); if (o.onAvatar) o.onAvatar(url); }
+    function pickFile(file) {
+      if (!file) return;
+      if (["image/jpeg", "image/png", "image/webp"].indexOf(file.type) < 0) return avStatus("Format tidak didukung. Pilih JPG, PNG, atau WebP.", "bad");
+      if (file.size > 8 * 1024 * 1024) return avStatus("Berkas terlalu besar (maksimal 8 MB).", "bad");
+      var old = av.path, path = user.id + "/" + Date.now() + ".jpg"; avBusy(true, "Mengunggah..."); avStatus("");
+      shrink(file).then(function (blob) {
+        return sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "3600", upsert: false }).then(function (u) {
+          if (u.error) throw new Error("up");
+          return sb.from("profiles").update({ avatar_path: path }).eq("id", user.id).then(function (r) {
+            if (r.error) { sb.storage.from("avatars").remove([path]); throw new Error("db"); }
+            return signed(path).then(function (url) { setAvatar(path, url); avStatus("Foto diperbarui.", "ok"); toast("Foto profil diperbarui.", "ok"); if (old) sb.storage.from("avatars").remove([old]); });
+          });
+        });
+      }).then(null, function () { avBusy(false, av.path ? "Ubah foto" : "Unggah foto"); avStatus("Gagal mengunggah foto. Coba lagi.", "bad"); });
+    }
+    function removeAvatar() {
+      var b = $("#av-rm"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin hapus?"; setTimeout(function () { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Hapus foto"; } }, 6000); return; }
+      var old = av.path; avBusy(true); b.textContent = "Menghapus...";
+      sb.from("profiles").update({ avatar_path: null }).eq("id", user.id).then(function (r) {
+        if (r.error) { avBusy(false); b.textContent = "Hapus foto"; b.dataset.sure = ""; return avStatus("Gagal menghapus foto. Coba lagi.", "bad"); }
+        sb.storage.from("avatars").remove([old]); setAvatar("", ""); avStatus("Foto dihapus.", "ok"); toast("Foto profil dihapus.", "ok");
+      }, function () { avBusy(false); b.textContent = "Hapus foto"; avStatus("Tidak bisa terhubung. Coba lagi.", "bad"); });
+    }
+    function loadAvatar() {
+      sb.from("profiles").select("avatar_path").eq("id", user.id).maybeSingle().then(function (r) {
+        if (r.error) { var c = String(r.error.code || "") + " " + String(r.error.message || ""); av.state = /42703|PGRST204|avatar_path/.test(c) ? "unavailable" : "error"; return hero(); }
+        av.state = "ready"; var p = r.data && r.data.avatar_path ? String(r.data.avatar_path) : "";
+        if (!p) return hero();
+        signed(p).then(function (url) { av.path = p; av.url = url; hero(); if (o.onAvatar) o.onAvatar(url); });
+      }, function () { av.state = "error"; hero(); });
+    }
+    function wireAvatar() {
+      $("#ac-hero").addEventListener("click", function (e) { if (e.target.closest("#av-pick")) $("#av-file").click(); else if (e.target.closest("#av-rm")) removeAvatar(); });
+      $("#av-file").addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; pickFile(f); });
     }
 
     /* ---------------- informasi profil ---------------- */
@@ -284,7 +339,7 @@
       }, function () { prefs.state = "error"; notifView(); });
     }
 
-    frame(); hero(); profilForm(); emailBlock(); passBlock(); sessBlock(); loadPrefs();
+    frame(); wireAvatar(); hero(); profilForm(); emailBlock(); passBlock(); sessBlock(); loadPrefs(); loadAvatar();
     if (o.afterMount) o.afterMount();
     host.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".ac-link[data-go]"); if (!b) return; var t = d.getElementById(b.dataset.go); if (t) t.scrollIntoView({ block: "start" }); if (b.dataset.go === "ac-s-profil") { var i = $("#p-wa"); if (i) i.focus({ preventScroll: true }); } });
     return { refreshHero: hero };
