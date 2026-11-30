@@ -65,6 +65,9 @@ srv.listen(8792, async () => {
   p = await mk(() => { window.__ST = { session: true, role: "super_admin", email: "a@x.id", factors: [{ id: "f1", status: "verified" }], unverified: [], level: "aal1", mfaRequired: true, pwOk: true, admin: true, calls: [], admins: [] }; });
   await p.goto(U + "/staff/keamanan?next=//evil.example/x"); await p.waitForSelector("#f-chal"); await p.fill("#code", "123456"); await p.click("#f-chal button"); await p.waitForTimeout(800);
   ok("parameter next berbahaya (//evil) tidak diikuti", !/evil\.example/.test(p.url()));
+  // 3b. menu sidebar "Akun & Keamanan" ada di panel admin dan mengarah ke /staff/keamanan
+  p = await mk(); await p.goto(U + "/staff"); await p.waitForSelector("#nav a");
+  ok("sidebar admin memuat menu Akun & Keamanan -> /staff/keamanan", (await p.$$eval('#nav a[href="/staff/keamanan"]', (e) => e.map((x) => x.textContent.trim()))).join() === "Akun & Keamanan");
   // 4. pusat akun: header, password (password lama diverifikasi), validasi inline
   p = await mk(); await p.goto(U + "/staff/keamanan"); await p.waitForSelector("#f-pw");
   ok("header profil: nama, email, status verifikasi", /Admin Uji/.test(await p.textContent("#ac-hero")) && /aa@x\.id/.test(await p.textContent("#ac-hero")) && /terverifikasi/i.test(await p.textContent("#ac-hero")));

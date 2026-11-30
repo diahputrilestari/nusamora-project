@@ -764,6 +764,8 @@
   function buildNav() {
     var g = "", h = "";
     allowed().forEach(function (m) { if (m._g && m._g !== g) { g = m._g; h += '<div class="grp">' + esc(g) + "</div>"; } h += '<a href="#' + m.key + '"' + (m.key === R.m ? ' aria-current="page"' : "") + ">" + ico(m.icon) + "<span>" + esc(m.label) + "</span></a>"; });
+    /* Akun & Keamanan: halaman terpisah (/staff/keamanan), tersedia untuk SEMUA admin tanpa izin modul */
+    h += '<div class="grp">Akun</div><a href="/staff/keamanan" data-acct="1">' + ico("user") + "<span>Akun &amp; Keamanan</span></a>";
     $("#nav").innerHTML = h;
   }
   function route() {
