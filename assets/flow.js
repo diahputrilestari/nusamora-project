@@ -815,8 +815,8 @@
           var o = r.data || {}, m = r.error ? { message: "Pesanan belum dapat dibuat. Coba lagi." } : o;
           if (!r.error && o.ok) {
             o.slug = inv.slug; o.title = o.title || inv.title;
-            e.innerHTML = '<h2>Pesanan dibuat</h2><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora. Kirim pesan yang sudah kami siapkan, ikuti instruksi pembayaran dari tim kami, lalu kirim bukti transfer di chat yang sama. Undangan aktif setelah pembayaran diverifikasi.</p>' +
-              '<dl class="sum"><div><dt>No. pesanan</dt><dd>' + esc(o.order_id) + '</dd></div><div><dt>Paket</dt><dd>' + esc(o.plan_name || "") + '</dd></div><div class="tot"><dt>Total</dt><dd>' + rp(o.amount) + "</dd></div></dl>" +
+            e.innerHTML = '<h2>Pesanan dibuat</h2><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora. Kirim pesan yang sudah kami siapkan dan ikuti instruksi pembayaran dari tim kami. Setelah transfer, kabari kami di chat yang sama (bukti transfer boleh dilampirkan). Undangan aktif setelah dana kami terima dan diverifikasi.</p>' +
+              '<dl class="sum"><div><dt>No. pesanan</dt><dd>' + esc(o.order_id) + '</dd></div><div><dt>Paket</dt><dd>' + esc(o.plan_name || "") + "</dd></div>" + (o.unique_code ? "" : '<div class="tot"><dt>Total</dt><dd>' + rp(o.amount) + "</dd></div>") + "</dl>" + transferRows(o) +
               '<p class="fine">Batas pembayaran: ' + esc(fdate(o.expires_at)) + ". Pembayaran hanya melalui nomor WhatsApp resmi yang tertera di tombol ini.</p>" +
               '<div class="acts"><a class="btn o" href="/pembayaran?order_id=' + encodeURIComponent(o.order_id) + '">Lihat status pesanan</a><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink(o)) + '">Bayar via WhatsApp</a></div>';
             return;
@@ -846,8 +846,14 @@
   var WA_PAY = String(C.PAYMENT_WHATSAPP || "").replace(/\D/g, ""), MANUAL_PAY = /^62\d{8,13}$/.test(WA_PAY);
   function waPayLink(o) {
     var t = "Halo NusaMora, saya ingin menyelesaikan pembayaran undangan.\n\nNo. pesanan: " + o.order_id + "\nUndangan: " + (o.title || "-") + (o.slug ? " (nusamora.com/" + o.slug + ")" : "") +
-      "\nPaket: " + (o.plan_name || o.plan_id || "-") + "\nTotal: " + rp(o.amount) + "\n\nMohon info rekening/cara pembayarannya. Terima kasih.";
+      "\nPaket: " + (o.plan_name || o.plan_id || "-") + (o.unique_code ? "\nTotal tagihan: " + rp(o.amount) + "\nNominal transfer: " + rp(o.transfer_amount) + " (kode unik " + rp(o.unique_code) + " sudah dipotong dari tagihan)" : "\nTotal: " + rp(o.amount)) + "\n\nMohon info rekening/cara pembayarannya. Terima kasih.";
     return "https://wa.me/" + WA_PAY + "?text=" + encodeURIComponent(t);
+  }
+  /* Kode unik (dari request_manual_payment / my_manual_payment): nominal transfer = tagihan - kode, supaya pembayaran mudah dikenali. */
+  function transferRows(o) {
+    if (!o || !o.unique_code) return "";
+    return '<dl class="sum"><div><dt>Total tagihan</dt><dd>' + rp(o.amount) + "</dd></div><div><dt>Kode unik (potongan)</dt><dd>-" + rp(o.unique_code) + '</dd></div><div class="tot"><dt>Nominal transfer</dt><dd>' + rp(o.transfer_amount) + "</dd></div></dl>" +
+      '<p class="fine"><b>Transfer tepat ' + rp(o.transfer_amount) + "</b> (bukan " + rp(o.amount) + "), jangan dibulatkan. Kode unik " + rp(o.unique_code) + " sudah menjadi potongan dari tagihan, jadi Anda tidak membayar lebih dan pembayaran Anda bisa kami kenali.</p>";
   }
   var EXP = { "2d": "Undangan digital 2D", "3d": "Undangan 3D cinematic", "live": "Undangan 3D + Live Guest" };
   function fdate(x, long) { if (!x) return "-"; var dt = new Date(x); return isNaN(dt) ? "-" : dt.toLocaleDateString("id-ID", long ? { weekday: "long", day: "numeric", month: "long", year: "numeric" } : { day: "numeric", month: "long", year: "numeric" }); }
@@ -909,11 +915,17 @@
       if (p.status === "pending") {
         if (!p.redirect_url && MANUAL_PAY) {
           stop = true;
-          shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora dan kirim bukti transfer di chat. Undangan aktif setelah pembayaran diverifikasi tim kami; muat ulang halaman ini untuk melihat status terbaru.</p>' + rows(p) +
-            '<dl class="sum"><div><dt>No. pesanan</dt><dd>' + esc(p.order_id) + "</dd></div></dl>" + '<p class="fine">Batas pembayaran: ' + esc(fdate(p.expires_at)) + " " + esc(new Date(p.expires_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })) + "</p>" +
-            '<div class="acts"><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink({ order_id: p.order_id, title: inv.title, slug: inv.slug, plan_name: p.plan_name, amount: p.amount })) + '">Bayar via WhatsApp</a><button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pesanan</button></div>');
-          $("#chk").onclick = function () { this.disabled = true; this.textContent = "Memeriksa..."; load(); };
-          $("#cnl").onclick = function () { var b = this; if (!confirm("Batalkan pesanan ini? Jangan batalkan bila Anda sudah transfer.")) return; b.disabled = true; b.textContent = "Membatalkan..."; sb.functions.invoke("midtrans-checkout", { body: { action: "cancel", order_id: order } }).then(function () { load(); }); }; return;
+          var drawManual = function (mi) {
+            var q = { order_id: p.order_id, title: inv.title, slug: inv.slug, plan_name: p.plan_name, amount: p.amount, unique_code: mi && mi.unique_code, transfer_amount: mi && mi.transfer_amount };
+            shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Selesaikan pembayaran lewat WhatsApp resmi NusaMora dan kabari kami setelah transfer (bukti transfer boleh dilampirkan). Undangan aktif setelah dana kami terima dan diverifikasi; muat ulang halaman ini untuk melihat status terbaru.</p>' + (q.unique_code ? "" : rows(p)) +
+              '<dl class="sum">' + (q.unique_code ? '<div><dt>Invoice</dt><dd>' + esc(p.invoice_number || "-") + "</dd></div><div><dt>Paket</dt><dd>" + esc(p.plan_name) + " &middot; " + esc(EXP[p.experience] || "") + "</dd></div>" : "") + '<div><dt>No. pesanan</dt><dd>' + esc(p.order_id) + "</dd></div></dl>" + transferRows(q) + '<p class="fine">Batas pembayaran: ' + esc(fdate(p.expires_at)) + " " + esc(new Date(p.expires_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })) + "</p>" +
+              '<div class="acts"><a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(waPayLink(q)) + '">Bayar via WhatsApp</a><button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pesanan</button></div>');
+            $("#chk").onclick = function () { this.disabled = true; this.textContent = "Memeriksa..."; load(); };
+            $("#cnl").onclick = function () { var b = this; if (!confirm("Batalkan pesanan ini? Jangan batalkan bila Anda sudah transfer.")) return; b.disabled = true; b.textContent = "Membatalkan..."; sb.functions.invoke("midtrans-checkout", { body: { action: "cancel", order_id: order } }).then(function () { load(); }); };
+          };
+          /* nominal transfer (kode unik) dari my_manual_payment; bila fungsi belum ada (migrasi belum dijalankan) tampilkan tanpa kode */
+          Promise.resolve(sb.rpc("my_manual_payment", { p_order: order })).then(function (r) { drawManual(r && !r.error && r.data && !r.data.error ? r.data : null); }, function () { drawManual(null); });
+          return;
         }
         shell(icon("wait") + '<h1>Menunggu Pembayaran</h1><p class="sub">Kami menunggu konfirmasi dari Midtrans. Halaman ini diperbarui otomatis. Jika Anda sudah membayar, status berubah dalam beberapa saat.</p>' + rows(p) + '<p class="fine">Batas pembayaran: ' + esc(fdate(p.expires_at)) + " " + esc(new Date(p.expires_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })) + '</p><div class="acts">' + (p.redirect_url ? '<a class="btn" href="' + esc(p.redirect_url) + '">Lanjutkan pembayaran</a>' : "") + '<button class="btn o" type="button" id="chk">Periksa status</button><button class="btn o" type="button" id="cnl">Batalkan pembayaran</button></div>');
         $("#chk").onclick = function () { this.disabled = true; this.textContent = "Memeriksa..."; tries = 0; stop = false; syncThenLoad(true); };

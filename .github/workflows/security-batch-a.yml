@@ -81,6 +81,8 @@ jobs:
           node ops/tests/sri-check.test.mjs
       - name: UI Akun & Keamanan pelanggan (Chromium, Supabase palsu)
         run: python3 ops/tests/akun-profil.ui.test.py
+      - name: UI kode unik pembayaran manual (checkout, /pembayaran, form verifikasi admin; Chromium, Supabase palsu)
+        run: python3 ops/tests/manual-kode-unik.ui.test.py
       - name: UI RSVP + kode edit (Chromium, Postgres sungguhan)
         run: python3 ops/tests/invite-rsvp-code.ui.test.py
       - name: Penjaga keamanan 14 template Signature (A1-A3, A5)
