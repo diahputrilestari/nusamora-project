@@ -143,6 +143,10 @@ test.describe("halaman statis vanilla (build 3D, live, aset)", () => {
     expect(ok.headers()["content-security-policy-report-only"] ?? ok.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
     expect((await page.request.get("/assets-signature/invite/index?demo=1&theme=bali-royal")).status()).toBe(200);
     expect((await page.request.get("/assets/vendor/three@0.169.0/build/three.module.js")).status()).toBe(200);
+    // modul ES di importmap build 3D wajib bertipe JavaScript (Hostinger 30 Nov: .mjs terkirim text/plain -> 3D hitam)
+    const mjs = await page.request.get("/assets/vendor/zustand@4.5.5/esm/vanilla.mjs");
+    expect(mjs.status()).toBe(200);
+    expect(mjs.headers()["content-type"]).toMatch(/javascript/);
   });
 
   test("venue live, tema 2D, dan path tak dikenal", async ({ page }) => {
