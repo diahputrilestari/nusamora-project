@@ -5,7 +5,7 @@
 // Berkas ini berjalan sebagai `prebuild`. `public/assets/config.js` TIDAK disalin dari vanilla (berisi URL project
 // production yang tertanam), melainkan DIBUAT dari env build (NEXT_PUBLIC_*) sehingga staging memakai project staging.
 // Gagal keras bila sumber tidak ada: lebih baik build gagal daripada situs tampil tanpa undangan.
-import { cpSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
 const SRC = process.env.LEGACY_ASSETS_ROOT ?? "..";
@@ -31,6 +31,16 @@ for (const d of DIRS) {
 // Modul .mjs (lihat SKIP) -> legacy-pages/mjs/<path relatif dari assets/>.
 rmSync(join("legacy-pages", "mjs"), { recursive: true, force: true });
 cpSync(join(SRC, "assets"), join("legacy-pages", "mjs"), { recursive: true, filter: (p) => { try { return statSync(p).isDirectory() || /\.mjs$/i.test(p); } catch { return false; } } });
+
+// Halaman situs vanilla (tampilan production saat UI_MODE bukan "next"): semua <nama>.html di root + prerender/
+// (artikel & kategori) -> legacy-pages/site/, disajikan route app/vp. Admin terpisah (di bawah, route terlindung).
+rmSync(join("legacy-pages", "site"), { recursive: true, force: true });
+mkdirSync(join("legacy-pages", "site"), { recursive: true });
+for (const f of readdirSync(SRC)) {
+  if (/^[a-z0-9-]+\.html$/.test(f) && !/^admin/.test(f)) cpSync(join(SRC, f), join("legacy-pages", "site", f));
+}
+if (existsSync(join(SRC, "prerender"))) cpSync(join(SRC, "prerender"), join("legacy-pages", "site", "prerender"), { recursive: true });
+if (!existsSync(join("legacy-pages", "site", "index.html"))) { console.error("[sync-legacy-assets] index.html vanilla tidak ada."); process.exit(1); }
 
 // Halaman admin vanilla: TIDAK di public/ (agar HTML admin hanya dikirim setelah pemeriksaan server di
 // app/legacy-admin/route.ts), melainkan di legacy-pages/ yang ikut disalin ke folder standalone.

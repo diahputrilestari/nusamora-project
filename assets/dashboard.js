@@ -2,7 +2,7 @@
   "use strict";
   var d = document, $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
   var C = window.NM_CONFIG || {};
-  var sb = (C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase) ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+  var sb = (C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase) ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage: C.AUTH_STORAGE || undefined } }) : null;
   var SITE = (C.SITE_URL || location.origin).replace(/\/$/, "");
   var EVL = { pernikahan: "Pernikahan", pertunangan: "Pertunangan", aqiqah: "Aqiqah", ulangtahun: "Ulang Tahun", wisuda: "Wisuda", seminar: "Seminar & Workshop", corporate: "Corporate Event", lainnya: "Lainnya" };
   var TPL = { "romantic-garden": "Romantic Garden", "jawa-tengah": "Adat Jawa Tengah" };

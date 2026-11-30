@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var d = document, C = window.NM_CONFIG || window.NUSAMORA_CONFIG || {}, $ = function (s) { return d.querySelector(s); };
-  var sb = (C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase) ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+  var sb = (C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase) ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage: C.AUTH_STORAGE || undefined } }) : null;
   var view = $("#view");
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var ROUTES = { artikel: "article", info: "page", bantuan: "faq", tutorial: "tutorial" }, BASEP = { article: "artikel", page: "info", faq: "bantuan", tutorial: "tutorial" };

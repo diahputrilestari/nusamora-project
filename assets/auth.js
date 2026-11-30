@@ -2,7 +2,7 @@
   var d = document, $ = function (s) { return d.querySelector(s); };
   var C = window.NM_CONFIG || {};
   var configured = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
-  var sb = configured ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+  var sb = configured ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: C.AUTH_STORAGE || undefined } }) : null;
   var SITE = (C.SITE_URL || location.origin).replace(/\/$/, "");
   var EVL = { pernikahan: "Pernikahan", ulangtahun: "Ulang Tahun", wisuda: "Wisuda", seminar: "Seminar & Workshop", corporate: "Corporate Event", lainnya: "Lainnya" };
   var TPL = { "romantic-garden": "Romantic Garden", "jawa-tengah": "Adat Jawa Tengah" };

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { THEMES_3D, legacyCsp, legacyStatic } from "../../src/lib/routing/legacy-static.ts";
+import { THEMES_3D, legacyCsp, legacyStatic as ls, vanillaRoute } from "../../src/lib/routing/legacy-static.ts";
+
+const legacyStatic = (p: string) => ls(p, "next");
 
 test("rute aplikasi dan undangan tidak disentuh", () => {
   for (const p of ["/", "/paket", "/uji-undangan", "/en/dashboard", "/assetsx", "/livex", "/preview"]) assert.equal(legacyStatic(p), null, p);
@@ -38,4 +40,33 @@ test("panel admin vanilla lewat route handler terperiksa; URL lama vanilla diali
   assert.deepEqual(legacyStatic("/akun"), { type: "redirect", to: "/dashboard" });
   assert.equal(legacyStatic("/admin/x"), null);
   assert.deepEqual(legacyStatic("/editor-3d"), { type: "rewrite", to: "/legacy-editor" });
+});
+
+test("mode vanilla (production): halaman situs lama disajikan apa adanya, setara .htaccess", () => {
+  const v = (p: string) => ls(p, "vanilla");
+  assert.deepEqual(v("/"), { type: "rewrite", to: "/vp/page/index" });
+  for (const n of ["masuk", "daftar", "akun", "buat", "editor", "pembayaran", "paket", "template", "preview", "lupa-password", "atur-password", "syarat-ketentuan", "kebijakan-privasi", "cari-teman", "portofolio"])
+    assert.deepEqual(v(`/${n}`), { type: "rewrite", to: `/vp/page/${n}` }, n);
+  assert.deepEqual(v("/artikel"), { type: "rewrite", to: "/vp/artikel" });
+  assert.deepEqual(v("/artikel/tips-a-b"), { type: "rewrite", to: "/vp/artikel/tips-a-b" });
+  assert.deepEqual(v("/template/pernikahan"), { type: "rewrite", to: "/vp/kategori/pernikahan" });
+  assert.deepEqual(v("/template/lamaran"), { type: "redirect", to: "/template/pernikahan" });
+  assert.deepEqual(v("/bantuan"), { type: "rewrite", to: "/vp/page/konten" });
+  assert.deepEqual(v("/info/cara-bayar"), { type: "rewrite", to: "/vp/page/konten" });
+  assert.deepEqual(v("/portofolio/x-y"), { type: "rewrite", to: "/vp/page/portofolio" });
+  assert.deepEqual(v("/konten"), { type: "redirect", to: "/artikel" });
+  assert.deepEqual(v("/paket.html"), { type: "redirect", to: "/paket" });
+  assert.deepEqual(v("/index.html"), { type: "redirect", to: "/" });
+  // URL rebuild Next -> halaman vanilla setara
+  assert.deepEqual(v("/login"), { type: "redirect", to: "/masuk" });
+  assert.deepEqual(v("/dashboard"), { type: "redirect", to: "/akun" });
+  assert.deepEqual(v("/dashboard/tamu"), { type: "redirect", to: "/akun" });
+  assert.deepEqual(v("/editor-3d"), { type: "redirect", to: "/editor" });
+  assert.deepEqual(v("/en"), { type: "redirect", to: "/" });
+  assert.deepEqual(v("/en/pricing"), { type: "redirect", to: "/pricing" });
+  // tetap: admin terlindung, undangan, aset
+  assert.deepEqual(v("/admin"), { type: "rewrite", to: "/legacy-admin" });
+  assert.equal(v("/uji-undangan"), null);
+  assert.equal(vanillaRoute("/api/health"), null);
+  assert.deepEqual(v("/live"), { type: "redirect", to: "/live/" });
 });

@@ -53,6 +53,13 @@ jobs:
           echo "via 127.0.0.1 (Host berbeda dari hostname server): $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/)"
           echo "health: $(curl -s http://localhost:3100/api/health)"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/)" = "200"
+          # Mode tampilan bawaan (vanilla): halaman situs lama disajikan apa adanya
+          curl -s http://localhost:3100/ | grep -q "assets/landing.css" || { echo "::error::beranda bukan halaman vanilla"; exit 1; }
+          for p in /paket /template /masuk /daftar /akun /buat /artikel /template/pernikahan /syarat-ketentuan; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3100$p"); echo "$p -> $c"; [ "$c" = "200" ] || { echo "::error::$p $c"; exit 1; }
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:3100/login | cut -d' ' -f1)" = "308"
+          curl -s -o /dev/null -w 'login -> %{redirect_url}\n' http://localhost:3100/login
           kill %1 || true; tail -5 /tmp/nosb.log
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
