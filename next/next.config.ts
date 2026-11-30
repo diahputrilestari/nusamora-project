@@ -33,9 +33,6 @@ const nextConfig: NextConfig = {
       { source: "/assets/:path*", headers: legacyHeaders },
       { source: "/assets-signature/:path*", headers: legacyHeaders },
       { source: "/live/:path*", headers: legacyHeaders },
-      // Server statis Next tidak mengenal ekstensi .mjs (dikirim text/plain) sehingga modul ES (importmap build 3D:
-      // zustand/esm/vanilla.mjs) ditolak browser dan seluruh undangan 3D gagal tampil. Tipe dipaksa JavaScript.
-      { source: "/:path(.*\\.mjs)", headers: [{ key: "Content-Type", value: "text/javascript; charset=utf-8" }] },
     ];
   },
   /**

@@ -5,13 +5,16 @@
 // Berkas ini berjalan sebagai `prebuild`. `public/assets/config.js` TIDAK disalin dari vanilla (berisi URL project
 // production yang tertanam), melainkan DIBUAT dari env build (NEXT_PUBLIC_*) sehingga staging memakai project staging.
 // Gagal keras bila sumber tidak ada: lebih baik build gagal daripada situs tampil tanpa undangan.
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
 const SRC = process.env.LEGACY_ASSETS_ROOT ?? "..";
 const DIRS = ["assets", "assets-signature", "live"];
-// Tidak ikut disajikan: dokumentasi, source map, config vanilla (diganti versi env di bawah).
-const SKIP = (p) => /\.(md|map)$/i.test(p) || p.endsWith(`${sep}assets${sep}config.js`);
+// Tidak ikut disajikan: dokumentasi, source map, config vanilla (diganti versi env di bawah), dan modul .mjs.
+// .mjs TIDAK ditaruh di public/: web server statis Hostinger (hcdn) mengirimnya sebagai text/plain sehingga modul ES
+// ditolak browser (undangan 3D hitam). Berkas .mjs disalin ke legacy-pages/mjs/ dan disajikan route
+// app/assets/[...path] dengan Content-Type JavaScript.
+const SKIP = (p) => /\.(md|map|mjs)$/i.test(p) || p.endsWith(`${sep}assets${sep}config.js`);
 
 for (const d of DIRS) {
   const from = join(SRC, d);
@@ -24,6 +27,10 @@ for (const d of DIRS) {
   mkdirSync(to, { recursive: true });
   cpSync(from, to, { recursive: true, filter: (p) => !SKIP(p) });
 }
+
+// Modul .mjs (lihat SKIP) -> legacy-pages/mjs/<path relatif dari assets/>.
+rmSync(join("legacy-pages", "mjs"), { recursive: true, force: true });
+cpSync(join(SRC, "assets"), join("legacy-pages", "mjs"), { recursive: true, filter: (p) => { try { return statSync(p).isDirectory() || /\.mjs$/i.test(p); } catch { return false; } } });
 
 // Halaman admin vanilla: TIDAK di public/ (agar HTML admin hanya dikirim setelah pemeriksaan server di
 // app/legacy-admin/route.ts), melainkan di legacy-pages/ yang ikut disalin ke folder standalone.
