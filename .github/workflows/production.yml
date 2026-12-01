@@ -144,7 +144,7 @@ jobs:
       - name: "[migrate] SQL production berurutan (masing-masing satu transaksi; berhenti di galat pertama)"
         if: inputs.phase == 'migrate'
         run: |
-          for f in security-batch-a payment-go-live reserved-slugs manual-whatsapp-payment account-security-center; do
+          for f in security-batch-a payment-go-live reserved-slugs manual-whatsapp-payment account-security-center live-public-entry; do
             echo "== $f"
             rc=0; psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "backend/$f.sql" > "$RUNNER_TEMP/$f.log" 2>&1 || rc=$?
             grep -vE "NOTICE" "$RUNNER_TEMP/$f.log" | sed -E 's#postgres(ql)?://[^ ]*#<disamarkan>#g' | head -20 || true
@@ -162,6 +162,8 @@ jobs:
           q "select 'payment_live_since dikenal='||public.app_setting_known('payment_live_since')||', diset='||exists(select 1 from public.app_settings where key='payment_live_since')"
           q "select 'slug_available mencadangkan editor-3d='||(position('editor-3d' in pg_get_functiondef('public.slug_available(text)'::regprocedure))>0)"
           q "select 'pembayaran manual WhatsApp: request_manual_payment='||(to_regprocedure('public.request_manual_payment(uuid,text)') is not null)||' admin_manual_verify(+nominal)='||(to_regprocedure('public.admin_manual_verify(text,text,bigint)') is not null)||' admin_manual_info='||(to_regprocedure('public.admin_manual_info(text)') is not null)||' my_manual_payment='||(to_regprocedure('public.my_manual_payment(text)') is not null)||' kolom unique_code='||exists(select 1 from information_schema.columns where table_schema='public' and table_name='payments' and column_name='unique_code')||' indeks unik nominal='||(to_regclass('public.payments_manual_transfer_amount_uq') is not null)||' penjaga='||exists(select 1 from pg_trigger where tgname='payments_method_guard')"
+
+          q "select 'tamu umum Luxe: live_public_entry='||(to_regprocedure('public.live_public_entry(text)') is not null)||' anon boleh='||has_function_privilege('anon','public.live_public_entry(text)','execute')||' kolom public_entry='||exists(select 1 from information_schema.columns where table_schema='public' and table_name='invitation_guests' and column_name='public_entry')||' anon baca tabel tamu='||has_table_privilege('anon','public.invitation_guests','select')"
 
       # ------------------------------------------------------------------ Edge Function guest-submit
       - name: "[functions] Secrets fungsi + deploy guest-submit (fungsi pembayaran TIDAK diubah)"

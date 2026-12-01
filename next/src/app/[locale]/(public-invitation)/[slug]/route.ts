@@ -15,7 +15,7 @@ import { notFoundResponse } from "@/features/not-found/design";
 export const dynamic = "force-dynamic";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
-const V = { data: 12, theme: 5, motion: 3, engine: 7, boot: 2, css: 7 }; // penanda cache (sama dengan undangan.html)
+const V = { data: 12, theme: 5, motion: 3, engine: 7, boot: 3, css: 7 }; // penanda cache (sama dengan undangan.html)
 
 function page(nonce: string, head: string, body: string, status: number) {
   const n = nonce ? ` nonce="${esc(nonce)}"` : "";

@@ -17,6 +17,21 @@
   NI.data.resolve().then(function (r) {
     /* Undangan Luxe (Live Guest): link pribadi tamu (?t=<token>) dibuka di venue 3D. */
     try { var tk = new URLSearchParams(location.search).get("t"); if (r.experience === "live" && tk && /^[0-9a-f]{32}$/.test(tk)) { location.replace("/live/?t=" + tk); return new Promise(function () {}); } } catch (e) {}
+    /* Tautan umum /<slug> pada paket Luxe (tanpa ?t=): masuk venue sebagai tamu umum. Token tamu umum dibuat server (live_public_entry) dan
+       disimpan di browser agar kunjungan berikutnya memakai identitas yang sama. Gagal apa pun (fungsi belum ada, batas laju, ruangan penuh): tetap tampil 2D. */
+    var pubP = null;
+    try {
+      var C0 = window.NM_CONFIG || {}, sl = r.vm && r.vm.slug, has = new URLSearchParams(location.search).get("t");
+      if (r.experience === "live" && !has && r.vm.mode === "live" && sl && C0.SUPABASE_URL && C0.SUPABASE_ANON_KEY) {
+        var key = "nm:lt:" + sl, saved = null; try { saved = localStorage.getItem(key); } catch (e) {}
+        pubP = (saved && /^[0-9a-f]{32}$/.test(saved) ? Promise.resolve(saved)
+          : fetch(C0.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/live_public_entry", { method: "POST", credentials: "omit", referrerPolicy: "no-referrer", headers: { apikey: C0.SUPABASE_ANON_KEY, Authorization: "Bearer " + C0.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: sl }) })
+            .then(function (x) { return x.ok ? x.json() : null; })
+            .then(function (tk) { if (typeof tk === "string" && /^[0-9a-f]{32}$/.test(tk)) { try { localStorage.setItem(key, tk); } catch (e) {} return tk; } return null; }))
+          .catch(function () { return null; });
+      }
+    } catch (e) { pubP = null; }
+    var cont = function () {
     /* Tautan pribadi tamu (?t=<token>, dari Manajemen Tamu): catat "dibuka" lewat RPC guest_open. Tidak menunda render. */
     try {
       var gt = new URLSearchParams(location.search).get("t"), C = window.NM_CONFIG || {};
@@ -29,5 +44,7 @@
       if (r.vm.mode === "demo" && cats.length && cats.indexOf(r.vm.category) < 0) r = NI.data.demo(pack.id, cats[0], pack.demo);
       NI.theme.apply(pack); NI.engine.render(app, r.vm, pack); sbw(); addEventListener("resize", sbw);
     });
+    };
+    return pubP ? pubP.then(function (tk) { if (tk) { location.replace("/live/?t=" + tk); return new Promise(function () {}); } return cont(); }) : cont();
   }).catch(fail);
 })();

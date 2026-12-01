@@ -85,6 +85,15 @@ jobs:
         run: python3 ops/tests/manual-kode-unik.ui.test.py
       - name: UI scene bawaan Signature/Luxe tanpa daftar scene (Chromium, Supabase palsu)
         run: python3 ops/tests/signature-scene-default.ui.test.py
+      - name: SQL — tamu umum Live Guest (diterapkan 2x = idempoten) + regresi tamu
+        run: |
+          for i in 1 2; do psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f backend/live-public-entry.sql > /dev/null; done
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/live-public-entry.test.sql 2>&1 | grep -E "LULUS|GAGAL|ERROR|SEMUA"; test ${PIPESTATUS[0]} -eq 0
+          for t in guest-db live-sync admin-live; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/$t.test.sql > /tmp/$t.log 2>&1 && echo "OK $t (setelah tamu umum)" || { echo "GAGAL $t"; tail -5 /tmp/$t.log; exit 1; }
+          done
+      - name: UI tautan umum Luxe -> venue (Chromium, Postgres sungguhan)
+        run: python3 ops/tests/live-public-entry.ui.test.py
       - name: UI RSVP + kode edit (Chromium, Postgres sungguhan)
         run: python3 ops/tests/invite-rsvp-code.ui.test.py
       - name: Penjaga keamanan 14 template Signature (A1-A3, A5)
