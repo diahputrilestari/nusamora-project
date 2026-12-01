@@ -34,11 +34,15 @@ select pg_temp.ok('A3 undangan 2D tidak diberi token (null)', public.live_public
 select pg_temp.ok('A4 draft tidak diberi token', public.live_public_entry('lp-draft') is null);
 select pg_temp.ok('A5 kedaluwarsa tidak diberi token', public.live_public_entry('lp-lewat') is null);
 select pg_temp.ok('A6 slug tidak dikenal atau format salah -> null, bukan galat', public.live_public_entry('tidak-ada') is null and public.live_public_entry('A; drop') is null and public.live_public_entry(null) is null);
+select pg_temp.ok('A7 tamu umum mengganti nama sendiri (dirapikan) lewat live_set_name', public.live_set_name((select v from tk where k = 't1'), '  Budi   Santoso ') and not public.live_set_name((select v from tk where k = 't1'), '   ') and not public.live_set_name('ffffffffffffffffffffffffffffffff', 'X'));
+reset role;
+select pg_temp.ok('A8 nama tersimpan di invitation_guests', (select name from public.invitation_guests where token = (select v from tk where k = 't1')) = 'Budi Santoso');
+select pg_temp.as_anon();
 select pg_temp.ok('A7 anon tidak bisa membaca tabel tamu', pg_temp.err('select count(*) from public.invitation_guests') like '%permission denied%');
 select pg_temp.ok('A8 anon tidak bisa menyisipkan langsung', pg_temp.err($q$insert into public.invitation_guests (invitation_id, name, public_entry) values ((select v from ids where k='a'), 'x', true)$q$) like '%permission denied%');
 
 -- token tamu umum benar-benar bisa masuk venue (rantai yang sama dengan tamu bertautan pribadi)
-select pg_temp.ok('B1 guest_open menerima token tamu umum', (public.guest_open((select v from tk where k = 't1'))->>'name') = 'Tamu');
+select pg_temp.ok('B1 guest_open menerima token tamu umum (nama sudah diganti A7)', (public.guest_open((select v from tk where k = 't1'))->>'name') = 'Budi Santoso');
 select pg_temp.ok('B2 live_config mengembalikan konfigurasi (token valid)', public.live_config((select v from tk where k = 't1')) is not null);
 select pg_temp.ok('B3 live_join berhasil (ok=true) lewat token tamu umum', (public.live_join((select v from tk where k = 't1'))->>'ok')::boolean);
 

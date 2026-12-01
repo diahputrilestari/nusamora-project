@@ -50,12 +50,9 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         calls.clear(); ctx, pg, errs = open_page(b, "?slug=" + LUXE)
-        pg.wait_for_selector("form input[name=n]", timeout=15000)
-        chk("tamu umum ditanya namanya sebelum masuk venue", "live_public_entry" not in calls)
-        pg.fill("form input[name=n]", "  Budi   Santoso "); pg.click("form button[type=submit]")
         pg.wait_for_url(re.compile(r"/live/\?t=[0-9a-f]{32}$"), timeout=15000); tk = pg.url.split("t=")[1]
         chk("Luxe tanpa ?t=: tautan umum masuk venue /live/?t=<token 32 hex>", True)
-        chk("nama yang diketik tamu tersimpan (spasi dirapikan), bukan 'Tamu'", psql("select name from public.invitation_guests where token = :'t'", t=tk) == "Budi Santoso")
+        chk("tidak ada formulir nama kedua sebelum venue (nama diisi sekali di layar venue)", pg.evaluate("document.querySelectorAll('form input[name=n]').length") == 0)
         chk("token tamu umum disimpan di perangkat (localStorage nm:lt2:<slug>)", pg.evaluate("localStorage.getItem('nm:lt2:%s')" % LUXE) == tk)
         chk("tamu umum tercatat di database dan tidak tampil sebagai tamu pemilik", psql("select count(*) from public.invitation_guests where token = :'t' and public_entry", t=tk) == "1")
         n1 = calls.count("live_public_entry")
@@ -70,12 +67,12 @@ try:
         calls.clear(); ctx, pg, errs = open_page(b, "?slug=" + ESS); pg.wait_for_selector("#app *", timeout=15000); pg.wait_for_timeout(1500)
         chk("Essential: tetap 2D, tidak ke venue dan tidak membuat tamu umum", "/live/" not in pg.url and "live_public_entry" not in calls, (pg.url, calls)); ctx.close()
         # gagal -> cadangan 2D
-        fail_entry["on"] = True; calls.clear(); ctx, pg, errs = open_page(b, "?slug=" + LUXE); pg.wait_for_selector("form input[name=n]", timeout=15000); pg.fill("form input[name=n]", "Uji"); pg.click("form button[type=submit]"); pg.wait_for_selector("#app *", timeout=15000); pg.wait_for_timeout(1500)
+        fail_entry["on"] = True; calls.clear(); ctx, pg, errs = open_page(b, "?slug=" + LUXE); pg.wait_for_selector("#app *", timeout=15000); pg.wait_for_timeout(1500)
         chk("live_public_entry gagal (mis. migrasi belum dijalankan): Luxe tetap tampil 2D, tanpa galat", "/live/" not in pg.url and not errs and "live_public_entry" in calls, (pg.url, errs, calls)); ctx.close()
         fail_entry["on"] = False
         # undangan penuh (500 tamu umum) -> cadangan 2D
         psql("insert into public.invitation_guests (invitation_id, name, public_entry) select id, 'Tamu', true from public.invitations, generate_series(1, 500) where slug = :'l'", l=LUXE)
-        ctx, pg, errs = open_page(b, "?slug=" + LUXE); pg.wait_for_selector("form input[name=n]", timeout=15000); pg.fill("form input[name=n]", "Uji"); pg.click("form button[type=submit]"); pg.wait_for_selector("#app *", timeout=15000); pg.wait_for_timeout(1500)
+        ctx, pg, errs = open_page(b, "?slug=" + LUXE); pg.wait_for_selector("#app *", timeout=15000); pg.wait_for_timeout(1500)
         chk("ruangan penuh (500 tamu umum, perangkat baru): tetap 2D, tanpa galat JS", "/live/" not in pg.url and not errs, (pg.url, errs)); ctx.close()
         b.close()
 finally:

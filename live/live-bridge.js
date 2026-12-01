@@ -19,7 +19,7 @@
   }
   function job(p) { if (!p || typeof p.then !== "function") return; jobs++; var f = function () { jobs--; settle(); }; p.then(f, f); }
   setTimeout(veilOff, 9000);
-  var THEME = null, CFG = null, joined = false, hb = null, poll = null, sy = null, raf = 0, peers = {}, lastT = 0, syncBusy = false, syncAt = 0, seen = {}, mine = {}, esc2 = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var THEME = null, CFG = null, joined = false, hb = null, poll = null, sy = null, raf = 0, peers = {}, lastT = 0, syncBusy = false, syncAt = 0, sentName = "", seen = {}, mine = {}, esc2 = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var MSG = { token_tidak_valid: "Link tamu tidak berlaku.", dimatikan: "Live Guest sedang dimatikan oleh penyelenggara.", ruangan_ditutup: "Ruangan sedang ditutup oleh penyelenggara.", penuh: "Ruangan sedang penuh. Coba lagi beberapa saat lagi.", diblokir: "Akses Anda ke ruangan ini diblokir oleh penyelenggara.",
     chat_nonaktif: "Chat sedang dimatikan.", dibisukan: "Anda sedang dibisukan sementara.", terlalu_cepat: "Tunggu sebentar sebelum mengirim lagi.", belum_masuk: "Anda belum masuk ke ruangan.", pesan_tidak_valid: "Pesan tidak valid (1 sampai 300 karakter).", interaksi_tidak_aktif: "Interaksi ini sedang tidak tersedia." };
 
@@ -272,6 +272,9 @@
     syncBusy = true; syncAt = Date.now();
     var pos = P.g.position, args = { p_token: TOKEN, p_x: Math.round(pos.x * 100) / 100, p_z: Math.round(pos.z * 100) / 100, p_av: { g: S.g, i: S.i } };
     if (!isFinite(args.p_x) || !isFinite(args.p_z)) { args.p_x = null; args.p_z = null; }
+    /* nama yang diketik tamu di layar venue dikirim ke server agar tampil di atas avatar bagi tamu lain (hanya tamu tautan umum) */
+    var nmv = String(S.name || "").trim().slice(0, 40);
+    if (nmv && nmv !== sentName) { sentName = nmv; rpc("live_set_name", { p_token: TOKEN, p_name: nmv }).then(function (ok) { if (ok === null || ok === undefined) sentName = ""; }, function () { sentName = ""; }); }
     rpc("live_sync", args).then(function (r) {
       syncBusy = false; if (!r) return;
       if (r.online === -1) { clearInterval(hb); clearInterval(poll); stopSync(); block("Anda keluar dari ruangan (ditutup atau diblokir oleh penyelenggara)."); return; }

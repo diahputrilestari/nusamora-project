@@ -60,3 +60,19 @@ begin
 end $$;
 revoke all on function public.live_public_entry(text, text) from public;
 grant execute on function public.live_public_entry(text, text) to anon, authenticated;
+
+-- Nama diketik tamu di layar venue (satu kali, bersama pilihan avatar); dikirim ke sini agar tampil di atas avatar bagi tamu lain.
+-- Hanya tamu umum (public_entry) yang boleh mengubah namanya; nama tamu yang ditambahkan pemilik tidak bisa diganti dari venue.
+create or replace function public.live_set_name(p_token text, p_name text) returns boolean language plpgsql security definer set search_path = public as $$
+declare c record; n text := left(btrim(regexp_replace(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]]', ' ', 'g'), '\s+', ' ', 'g')), 40);
+begin
+  if n = '' then return false; end if;
+  select * into c from public._guest_ctx(p_token); if c.g is null then return false; end if;
+  perform public._rl('guest-setname-' || p_token, 60, 3600);
+  if not exists (select 1 from public.invitation_guests where id = c.g and public_entry) then return false; end if;
+  update public.invitation_guests set name = n where id = c.g;
+  update public.live_presence set guest_name = n where invitation_id = c.inv and guest_id = c.g;
+  return true;
+end $$;
+revoke all on function public.live_set_name(text, text) from public;
+grant execute on function public.live_set_name(text, text) to anon, authenticated;
