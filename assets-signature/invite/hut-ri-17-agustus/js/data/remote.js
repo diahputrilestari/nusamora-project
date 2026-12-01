@@ -161,6 +161,10 @@ export function applyContent(content, meta) {
         w.experience.autoplayDwell = 12 - speed; // 1 = slow (11 s) … 10 = fast (2 s)
     if (music.enabled === false)
         experienceStore.setState({ muted: true });
+    // lagu pilihan dari editor (music.track) -> berkas di /live/audio; selain itu tetap musik bawaan template
+    const MUSIC_TRACKS = ["pufino-thoughtful", "pufino-glamorous", "pufino-harmony", "pufino-sentimental", "aeris-pure-dream", "aeris-yellow-flower", "nebulite-wedding-waltz"];
+    if (MUSIC_TRACKS.indexOf(String(music.track)) >= 0)
+        w.audio.musicUrl = '/live/audio/' + music.track + '.mp3';
     // ---- guest features
     const accounts = [gf, ...arr(c.accounts)]
         .map((a) => obj(a))
