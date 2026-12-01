@@ -1,5 +1,5 @@
 -- NusaMora: Live Guest, sinkron posisi tamu (agar tamu saling melihat di scene). Aditif dan idempoten. Jalankan SETELAH admin-live.sql.
--- live_sync menggantikan live_heartbeat sebagai denyut + kirim posisi, dan mengembalikan tamu lain yang aktif (maks. 60, 20 detik terakhir).
+-- live_sync menggantikan live_heartbeat sebagai denyut + kirim posisi, dan mengembalikan tamu lain yang aktif (maks. 60, 75 detik terakhir: sejalan dengan hitungan online 90 dtk dan tahan throttle timer tab latar/layar kunci).
 -- Yang dikirim ke tamu lain hanya: id acak pendek, nama tampilan, posisi x/z, dan pilihan avatar. Tidak ada token, nomor telepon, atau id tamu asli.
 
 alter table public.live_presence add column if not exists x real, add column if not exists z real, add column if not exists av jsonb, add column if not exists moved_at timestamptz;
@@ -9,7 +9,7 @@ language plpgsql security definer set search_path = public as $$
 declare c record; m public.live_mutes; nav jsonb := null; nx real; nz real; n int;
 begin
   select * into c from public._guest_ctx(p_token); if c.g is null then return null; end if;
-  perform public._rl('guest-live-sync-' || p_token, 2400, 3600);
+  perform public._rl('guest-live-sync-' || p_token, 6000, 3600);
   select * into m from public.live_mutes where invitation_id = c.inv and guest_id = c.g and kind = 'ban' and until > now();
   if found or exists (select 1 from public.live_rooms where invitation_id = c.inv and status = 'closed') or not public.live_enabled() then
     delete from public.live_presence where invitation_id = c.inv and guest_id = c.g; return jsonb_build_object('online', -1, 'peers', '[]'::jsonb); end if;
@@ -21,7 +21,7 @@ begin
   get diagnostics n = row_count; if n = 0 then return jsonb_build_object('online', -1, 'peers', '[]'::jsonb); end if;
   return jsonb_build_object('online', public.live_online(c.inv), 'peers', coalesce((select jsonb_agg(to_jsonb(t)) from (
     select left(md5(p.guest_id::text || p.invitation_id::text), 10) as id, p.guest_name as name, p.x, p.z, p.av from public.live_presence p
-     where p.invitation_id = c.inv and p.guest_id <> c.g and p.last_seen > now() - interval '20 seconds' and p.x is not null and p.z is not null
+     where p.invitation_id = c.inv and p.guest_id <> c.g and p.last_seen > now() - interval '75 seconds' and p.x is not null and p.z is not null
      order by p.last_seen desc limit 60) t), '[]'::jsonb));
 end $$;
 revoke all on function public.live_sync(text, double precision, double precision, jsonb) from public;

@@ -34,7 +34,11 @@ do $$ declare r jsonb; begin
   r := public.live_sync(current_setting('ls.tb'));
   if (r -> 'peers' -> 0 ->> 'x')::numeric <> 3.5 or (r -> 'peers' -> 0 -> 'av' ->> 'g') <> 'L' then raise exception 'masukan di luar batas harus diabaikan: %', r; end if;
   -- tamu lama (tidak aktif) tidak tampil
-  perform pg_temp.root(); update public.live_presence set last_seen = now() - interval '30 seconds' where guest_id = (select id from public.invitation_guests where token = current_setting('ls.ta'));
+  perform pg_temp.root(); update public.live_presence set last_seen = now() - interval '100 seconds' where guest_id = (select id from public.invitation_guests where token = current_setting('ls.ta'));
+  perform pg_temp.as_anon(); r := public.live_sync(current_setting('ls.tb'));
+  perform pg_temp.root(); update public.live_presence set last_seen = now() - interval '40 seconds' where guest_id = (select id from public.invitation_guests where token = current_setting('ls.ta'));
+  perform pg_temp.as_anon(); if jsonb_array_length(public.live_sync(current_setting('ls.tb')) -> 'peers') <> 1 then raise exception 'peer diam 40 dtk (tab latar) tetap terlihat'; end if;
+  perform pg_temp.root(); update public.live_presence set last_seen = now() - interval '100 seconds' where guest_id = (select id from public.invitation_guests where token = current_setting('ls.ta'));
   perform pg_temp.as_anon(); r := public.live_sync(current_setting('ls.tb'));
   if jsonb_array_length(r -> 'peers') <> 0 then raise exception 'peer tidak aktif disembunyikan: %', r; end if;
   -- ruangan ditutup / fitur mati -> -1 dan presence dihapus
