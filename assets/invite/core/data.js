@@ -7,7 +7,7 @@
   var C = w.NM_CONFIG || {};
   var BASE = (C.SUPABASE_URL || "").replace(/\/$/, ""), KEY = C.SUPABASE_ANON_KEY || "";
   var TZ = { WIB: "+07:00", WITA: "+08:00", WIT: "+09:00" };
-  var TRACKS = { "we-are": "/live/audio/we-are.mp3" };
+  var TRACKS = { "we-are": "/live/audio/we-are.mp3", "paulyudin-romantic-wedding-song": "/live/audio/paulyudin-romantic-wedding-song.mp3", "andriig-wedding-music": "/live/audio/andriig-wedding-music.mp3", "leberch-love-song": "/live/audio/leberch-love-song.mp3", "strainsofpoise-bollymoon-light": "/live/audio/strainsofpoise-bollymoon-light.mp3", "ejah-happy-birthday-1": "/live/audio/ejah-happy-birthday-1.mp3", "ejah-happy-birthday-2": "/live/audio/ejah-happy-birthday-2.mp3", "ejah-happy-birthday-3": "/live/audio/ejah-happy-birthday-3.mp3", "leberch-happy-birthday": "/live/audio/leberch-happy-birthday.mp3", "nastelbom-happy-birthday-1": "/live/audio/nastelbom-happy-birthday-1.mp3", "nastelbom-happy-birthday-2": "/live/audio/nastelbom-happy-birthday-2.mp3", "atlasaudio-birthday": "/live/audio/atlasaudio-birthday.mp3" };
   var RESERVED = /^(undangan|admin|akun|masuk|daftar|template|buat|editor|pembayaran|paket|preview|index|lupa-password|atur-password|live|assets|docs|backend|supabase)$/;
 
   function str(v, n) { v = v == null ? "" : String(v).trim(); return n ? v.slice(0, n) : v; }
