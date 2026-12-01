@@ -7,7 +7,7 @@
   var C = w.NM_CONFIG || {};
   var BASE = (C.SUPABASE_URL || "").replace(/\/$/, ""), KEY = C.SUPABASE_ANON_KEY || "";
   var TZ = { WIB: "+07:00", WITA: "+08:00", WIT: "+09:00" };
-  var TRACKS = { "we-are": "/live/audio/we-are.mp3" };
+  var TRACKS = { "we-are": "/live/audio/we-are.mp3", "pufino-thoughtful": "/live/audio/pufino-thoughtful.mp3", "pufino-glamorous": "/live/audio/pufino-glamorous.mp3", "pufino-harmony": "/live/audio/pufino-harmony.mp3", "pufino-sentimental": "/live/audio/pufino-sentimental.mp3", "aeris-pure-dream": "/live/audio/aeris-pure-dream.mp3", "aeris-yellow-flower": "/live/audio/aeris-yellow-flower.mp3", "nebulite-wedding-waltz": "/live/audio/nebulite-wedding-waltz.mp3" };
   var RESERVED = /^(undangan|admin|akun|masuk|daftar|template|buat|editor|pembayaran|paket|preview|index|lupa-password|atur-password|live|assets|docs|backend|supabase)$/;
 
   function str(v, n) { v = v == null ? "" : String(v).trim(); return n ? v.slice(0, n) : v; }
