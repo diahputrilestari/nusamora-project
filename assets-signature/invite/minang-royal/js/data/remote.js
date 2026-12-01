@@ -162,7 +162,7 @@ export function applyContent(content, meta) {
     if (music.enabled === false)
         experienceStore.setState({ muted: true });
     // lagu pilihan dari editor (music.track) -> berkas di /live/audio; selain itu tetap musik bawaan template
-    const MUSIC_TRACKS = ["pufino-thoughtful", "pufino-glamorous", "pufino-harmony", "pufino-sentimental", "aeris-pure-dream", "aeris-yellow-flower", "nebulite-wedding-waltz"];
+    const MUSIC_TRACKS = []; // isi slug lagu berlisensi komersial yang ada di /live/audio
     if (MUSIC_TRACKS.indexOf(String(music.track)) >= 0)
         w.audio.musicUrl = '/live/audio/' + music.track + '.mp3';
     // ---- guest features
