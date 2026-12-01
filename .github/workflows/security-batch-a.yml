@@ -99,6 +99,10 @@ jobs:
           for t in guest-db live-sync admin-live; do
             psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/$t.test.sql > /tmp/$t.log 2>&1 && echo "OK $t (setelah dresscode)" || { echo "GAGAL $t"; tail -5 /tmp/$t.log; exit 1; }
           done
+      - name: SQL — pembayaran manual lunas masuk Laporan & Analytics (diterapkan 2x)
+        run: |
+          for i in 1 2; do psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f backend/reports-manual-real.sql > /dev/null; done
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f ops/tests/reports-manual-real.test.sql 2>&1 | grep -E "GAGAL|ERROR|SEMUA"; test ${PIPESTATUS[0]} -eq 0
       - name: UI Dress Code (editor Essential/Luxe/mesin 2D, undangan 2D dengan Postgres sungguhan, venue Luxe)
         run: |
           python3 ops/tests/dresscode-editor.ui.test.py
