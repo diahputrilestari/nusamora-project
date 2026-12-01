@@ -848,6 +848,16 @@
   d.addEventListener("click", function (e) { if (!e.target.closest(".pop-w")) $$(".pop").forEach(function (p) { p.hidden = true; }); });
   function shell() {
     var n = (A.user.email || "Admin"); $("#chip-i").textContent = n.charAt(0).toUpperCase(); $("#chip-n").textContent = ROLE[A.role] || A.role;
+    /* Foto profil (profiles.avatar_path di bucket privat "avatars"): tampil di chip topbar; gagal apa pun -> tetap huruf awal. */
+    try {
+      Promise.resolve(sb.from("profiles").select("avatar_path").eq("id", A.user.id).maybeSingle()).then(function (r) {
+        var pth = r && r.data && r.data.avatar_path; if (!pth) return;
+        return Promise.resolve(sb.storage.from("avatars").createSignedUrl(pth, 3600)).then(function (u) {
+          var url = u && u.data && u.data.signedUrl; var c = $("#chip-i"); if (!url || !c) return;
+          c.style.backgroundImage = 'url("' + String(url).replace(/["\\\n]/g, "") + '")'; c.style.backgroundSize = "cover"; c.style.backgroundPosition = "center"; c.style.color = "transparent";
+        });
+      }).then(null, function () { });
+    } catch (e) { }
     $("#pm-p").innerHTML = '<p><b>' + esc(A.user.email) + "</b><br>" + esc(ROLE[A.role] || A.role) + '</p><a href="/staff/keamanan">' + ico("user") + ' Akun &amp; Keamanan</a><a href="/akun">' + ico("user") + ' Dashboard pelanggan</a><button class="mi" type="button" id="lo">' + ico("out") + " Keluar</button>";
     pop($("#pm"), $("#pm-p")); pop($("#bell"), $("#bell-p"));
     $("#lo").onclick = function () { var go = function () { sb.auth.signOut().then(function () { location.replace("/masuk"); }); }; Promise.resolve(sb.rpc("admin_session_end")).then(go, go); };
