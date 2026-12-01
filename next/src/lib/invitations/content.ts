@@ -27,7 +27,7 @@ export const TIMEZONES = ["WIB", "WITA", "WIT"] as const;
 
 const DEF: Content = {
   names: { a: "", b: "" }, welcome: "", event: { start: "", end: "", tz: "WIB", venue: "", address: "", maps: "" },
-  photos: { cover: "", gallery: [] }, music: { enabled: true, track: "we-are" },
+  photos: { cover: "", gallery: [] }, music: { enabled: true, track: "paulyudin-romantic-wedding-song" },
   features: { rsvp: true, guestbook: true, countdown: true, gift: false }, gift: { bank: "", number: "", holder: "" },
 };
 
@@ -113,3 +113,18 @@ export function storagePathOf(url: string, userId: string): string | null {
 /** Path unggahan: <uid>/<undangan>/<waktu>-<acak>.webp (wajib diawali uid: kebijakan Storage + save_invitation). */
 export const uploadPath = (userId: string, invitationId: string, now: number, rand: string): string =>
   `${userId}/${invitationId}/${now}-${rand.replace(/[^a-z0-9]/g, "").slice(0, 8) || "x"}.webp`;
+
+/** Lagu latar yang boleh dipilih (berkas di /live/audio/<slug>.mp3, lisensi Pixabay). Harus sama dengan assets/flow.js. */
+export const MUSIC_TRACKS = [
+  { slug: "paulyudin-romantic-wedding-song", label: "Romantic Wedding Song - Paulyudin", group: "wedding" },
+  { slug: "andriig-wedding-music", label: "Wedding Music - Andriig", group: "wedding" },
+  { slug: "leberch-love-song", label: "Love Song - Leberch", group: "wedding" },
+  { slug: "strainsofpoise-bollymoon-light", label: "Bollymoon Light - StrainsOfPoise", group: "wedding" },
+  { slug: "ejah-happy-birthday-1", label: "Happy Birthday 1 - Ejah Music", group: "birthday" },
+  { slug: "ejah-happy-birthday-2", label: "Happy Birthday 2 - Ejah Music", group: "birthday" },
+  { slug: "ejah-happy-birthday-3", label: "Happy Birthday 3 - Ejah Music", group: "birthday" },
+  { slug: "leberch-happy-birthday", label: "Happy Birthday - Leberch", group: "birthday" },
+  { slug: "nastelbom-happy-birthday-1", label: "Happy Birthday 1 - Nastelbom", group: "birthday" },
+  { slug: "nastelbom-happy-birthday-2", label: "Happy Birthday 2 - Nastelbom", group: "birthday" },
+  { slug: "atlasaudio-birthday", label: "Birthday - Atlas Audio", group: "birthday" },
+] as const;

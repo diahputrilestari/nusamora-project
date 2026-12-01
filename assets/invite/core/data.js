@@ -7,7 +7,7 @@
   var C = w.NM_CONFIG || {};
   var BASE = (C.SUPABASE_URL || "").replace(/\/$/, ""), KEY = C.SUPABASE_ANON_KEY || "";
   var TZ = { WIB: "+07:00", WITA: "+08:00", WIT: "+09:00" };
-  var TRACKS = { "we-are": "/live/audio/we-are.mp3" };
+  var TRACKS = { "we-are": "/live/audio/paulyudin-romantic-wedding-song.mp3", "paulyudin-romantic-wedding-song": "/live/audio/paulyudin-romantic-wedding-song.mp3", "andriig-wedding-music": "/live/audio/andriig-wedding-music.mp3", "leberch-love-song": "/live/audio/leberch-love-song.mp3", "strainsofpoise-bollymoon-light": "/live/audio/strainsofpoise-bollymoon-light.mp3", "ejah-happy-birthday-1": "/live/audio/ejah-happy-birthday-1.mp3", "ejah-happy-birthday-2": "/live/audio/ejah-happy-birthday-2.mp3", "ejah-happy-birthday-3": "/live/audio/ejah-happy-birthday-3.mp3", "leberch-happy-birthday": "/live/audio/leberch-happy-birthday.mp3", "nastelbom-happy-birthday-1": "/live/audio/nastelbom-happy-birthday-1.mp3", "nastelbom-happy-birthday-2": "/live/audio/nastelbom-happy-birthday-2.mp3", "atlasaudio-birthday": "/live/audio/atlasaudio-birthday.mp3" };
   var RESERVED = /^(undangan|admin|akun|masuk|daftar|template|buat|editor|pembayaran|paket|preview|index|lupa-password|atur-password|live|assets|docs|backend|supabase)$/;
 
   function str(v, n) { v = v == null ? "" : String(v).trim(); return n ? v.slice(0, n) : v; }
@@ -86,7 +86,7 @@
       welcome: str(c.welcome, 1000) || str(tx.opening, 1000), quote: { text: str(tx.quote, 500) || str((c.quote || {}).text, 400), source: str(tx.quoteSource, 80) || str((c.quote || {}).source, 80) },
       cover: photoUrl(ph.cover), gallery: gallery, events: events, target: target, story: story, accounts: accounts,
       dress: dress, giftAddress: giftAddress, closing: str(tx.closing, 600) || str(c.closing, 600),
-      music: { on: music.enabled !== false, src: TRACKS[music.track] || TRACKS["we-are"] },
+      music: { on: music.enabled !== false, src: TRACKS[music.track] || TRACKS["paulyudin-romantic-wedding-song"] },
       features: { countdown: ft.countdown !== false, rsvp: ft.rsvp !== false, wishes: ft.guestbook !== false, gift: !!ft.gift && (accounts.length > 0 || !!giftAddress), story: ft.story !== false && story.length > 0 },
       mode: meta.mode || "live"
     };
@@ -232,7 +232,7 @@
       gift: { bank: "BCA", number: "1234567890", holder: "Rania Larasati" },
       giftAddress: "Jl. Melati Raya No. 21, Cikarang Utara, Bekasi 17530",
       closing: str(o.closing, 600) || "Terima kasih sudah menjadi bagian dari hari istimewa " + nm + ". Kami tunggu kehadiranmu di pesta!",
-      music: { enabled: true, track: "we-are" },
+      music: { enabled: true, track: "paulyudin-romantic-wedding-song" },
       features: { countdown: true, rsvp: true, guestbook: true, gift: true, story: true }
     };
     return { vm: normalize(content, { slug: "demo", title: str(o.title, 80) || "Ulang Tahun " + nm, category: evt ? cat : "birthday", event_date: iso, mode: "demo" }), template: theme || "" };
@@ -257,7 +257,7 @@
       gift: { bank: "BSI", number: "7123456789", holder: "Rania Larasati" },
       giftAddress: "Jl. Melati Raya No. 21, Cikarang Utara, Bekasi 17530",
       closing: "Atas kehadiran dan doa restu Bapak/Ibu/Saudara/i, kami ucapkan terima kasih. Wassalamu'alaikum warahmatullahi wabarakatuh.",
-      music: { enabled: true, track: "we-are" },
+      music: { enabled: true, track: "paulyudin-romantic-wedding-song" },
       features: { countdown: true, rsvp: true, guestbook: true, gift: true, story: true }
     };
     return { vm: normalize(content, { slug: "demo", title: "Aqiqah " + nm, category: "aqiqah", event_date: iso, mode: "demo" }), template: theme || "" };
@@ -282,7 +282,7 @@
       gift: { bank: str(o.bank, 40) || "BCA", number: "1234567890", holder: str(o.holder, 80) || "Rania Larasati" },
       giftAddress: str(o.giftAddress, 300) || "Jl. Melati Raya No. 21, Cikarang Utara, Bekasi 17530",
       closing: str(o.closing, 600) || "Terima kasih atas doa, dukungan, dan kehadiran Anda di hari kelulusan ini. Semoga kebahagiaan ini juga menjadi milik kita semua.",
-      music: { enabled: true, track: "we-are" },
+      music: { enabled: true, track: "paulyudin-romantic-wedding-song" },
       features: { countdown: true, rsvp: true, guestbook: true, gift: true, story: true }
     };
     var r = { vm: normalize(content, { slug: "demo", title: str(o.title, 80) || "Wisuda " + nm, category: "graduation", event_date: iso, mode: "demo" }), template: theme || "" };
@@ -307,7 +307,7 @@
       gift: { bank: str(o.bank, 40) || "BSI", number: "7123456789", holder: str(o.holder, 80) || "Panitia Acara" },
       giftAddress: str(o.giftAddress, 300) || "Jl. Melati Raya No. 21, Cikarang Utara, Bekasi 17530",
       closing: str(o.closing, 600) || "Terima kasih atas kehadiran dan doa Bapak/Ibu/Saudara/i.",
-      music: { enabled: true, track: "we-are" },
+      music: { enabled: true, track: "paulyudin-romantic-wedding-song" },
       features: { countdown: true, rsvp: true, guestbook: true, gift: true, story: true }
     };
     var r = { vm: normalize(content, { slug: "demo", title: str(o.title, 80) || nm, category: "other", event_date: iso, mode: "demo" }), template: theme || "" };
@@ -337,7 +337,7 @@
       accounts: [{ bank: "GoPay", number: "081234567890", holder: "Sekar Ayu Larasati" }],
       giftAddress: "Jl. Melati No. 8, Cikarang Utara, Bekasi 17530",
       closing: "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.",
-      music: { enabled: true, track: "we-are" },
+      music: { enabled: true, track: "paulyudin-romantic-wedding-song" },
       features: { countdown: true, rsvp: true, guestbook: true, gift: true, story: true }
     };
     return { vm: normalize(content, { slug: "demo", title: "Raka & Sekar", category: "wedding", event_date: iso, mode: "demo" }), template: "nusa-essential" };
