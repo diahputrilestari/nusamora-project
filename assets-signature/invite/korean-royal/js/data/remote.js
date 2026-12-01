@@ -178,6 +178,10 @@ export function applyContent(content, meta) {
         w.experience.autoplayDwell = 12 - speed; // 1 = slow (11 s) … 10 = fast (2 s)
     if (music.enabled === false)
         experienceStore.setState({ muted: true });
+    // lagu pilihan dari editor (music.track) -> berkas di /live/audio; selain itu tetap musik bawaan template
+    const MUSIC_TRACKS = ["paulyudin-romantic-wedding-song", "andriig-wedding-music", "leberch-love-song", "strainsofpoise-bollymoon-light", "ejah-happy-birthday-1", "ejah-happy-birthday-2", "ejah-happy-birthday-3", "leberch-happy-birthday", "nastelbom-happy-birthday-1", "nastelbom-happy-birthday-2", "atlasaudio-birthday"];
+    if (MUSIC_TRACKS.indexOf(String(music.track)) >= 0)
+        w.audio.musicUrl = '/live/audio/' + music.track + '.mp3';
     // ---- guest features
     const accounts = [gf, ...arr(c.accounts)]
         .map((a) => obj(a))

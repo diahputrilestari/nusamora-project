@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import {
   TIMEZONES, checks, contentForSave, hasSecondName, storagePathOf, titleOf, type Caps, type Content,
+  MUSIC_TRACKS,
 } from "@/lib/invitations/content";
 import type { Category, Package } from "@/lib/invitations/slug";
 import { mediaUrl } from "@/lib/security/url";
@@ -291,6 +292,18 @@ export function Editor({ inv, pkg, initial, initialDate, caps, userId, galleryMa
             <Switch label={t("feat.guestbook")} desc={t("feat.guestbookD")} checked={c.features.guestbook} disabled={locked} onChange={(v) => edit((d) => { d.features.guestbook = v; })} />
             <Switch label={t("feat.countdown")} checked={c.features.countdown} disabled={locked} onChange={(v) => edit((d) => { d.features.countdown = v; })} />
             <Switch label={t("feat.music")} checked={c.music.enabled} disabled={locked} onChange={(v) => edit((d) => { d.music.enabled = v; })} />
+            {c.music.enabled ? (
+              <div className="grid gap-1.5">
+                <label htmlFor="e-music-track" className="text-sm font-semibold text-midnight">{t("feat.musicTrack")}</label>
+                <select id="e-music-track" value={MUSIC_TRACKS.some((m) => m.slug === c.music.track) ? c.music.track : MUSIC_TRACKS[0].slug} disabled={locked} onChange={(e) => edit((d) => { d.music.track = e.target.value; })} className={inputCls}>
+                  {(["wedding", "birthday"] as const).map((g) => (
+                    <optgroup key={g} label={t(`feat.musicGroup.${g}`)}>
+                      {MUSIC_TRACKS.filter((m) => m.group === g).map((m) => <option key={m.slug} value={m.slug}>{m.label}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <Switch label={t("feat.gift")} desc={t("feat.giftD")} checked={c.features.gift} disabled={locked} onChange={(v) => edit((d) => { d.features.gift = v; })} />
             {c.features.gift ? (
               <>
