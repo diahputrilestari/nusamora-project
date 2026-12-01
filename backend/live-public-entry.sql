@@ -5,7 +5,7 @@
 --   browser menyimpan token itu dan membuka /live/?t=<token>. Baris tamu umum TIDAK tampil di daftar tamu pemilik
 --   (RLS), tidak dihitung batas 1000 tamu, dan tidak masuk statistik tamu. Batas: 500 tamu umum per undangan,
 --   120 pembuatan per jam per undangan, 5000 per jam global (rl_hit). Hanya undangan aktif, belum kedaluwarsa, experience 'live'.
--- Rollback: drop function public.live_public_entry(text); kembalikan policy "pemilik baca" dan guest_add/guest_stats dari guest-schema.sql;
+-- Rollback: drop function public.live_public_entry(text, text); kembalikan policy "pemilik baca" dan guest_add/guest_stats dari guest-schema.sql;
 --   alter table public.invitation_guests drop column public_entry (menghapus pula baris tamu umum).
 
 alter table public.invitation_guests add column if not exists public_entry boolean not null default false;
@@ -42,18 +42,21 @@ begin
   from public.invitation_guests where invitation_id = p_inv and not public_entry);
 end $$;
 
-create or replace function public.live_public_entry(p_slug text) returns text language plpgsql security definer set search_path = public as $$
-declare inv uuid; tk text;
+-- p_name: nama yang diketik tamu sendiri (tampil di atas kepala avatar). Kosong/tidak valid -> 'Tamu'.
+drop function if exists public.live_public_entry(text);
+create or replace function public.live_public_entry(p_slug text, p_name text default null) returns text language plpgsql security definer set search_path = public as $$
+declare inv uuid; tk text; n text := left(btrim(regexp_replace(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]]', ' ', 'g'), '\s+', ' ', 'g')), 40);
 begin
   if p_slug is null or p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' or char_length(p_slug) > 60 then return null; end if;
+  if n = '' then n := 'Tamu'; end if;
   select i.id into inv from public.invitations i
    where i.slug = p_slug and i.status = 'aktif' and i.experience = 'live' and (i.expires_at is null or i.expires_at > now());
   if inv is null then return null; end if;
   perform public._rl('live-public-all', 5000, 3600);
   perform public._rl('live-public-' || inv::text, 120, 3600);
   if (select count(*) from public.invitation_guests where invitation_id = inv and public_entry) >= 500 then raise exception 'ruangan_penuh'; end if;
-  insert into public.invitation_guests (invitation_id, name, public_entry) values (inv, 'Tamu', true) returning token into tk;
+  insert into public.invitation_guests (invitation_id, name, public_entry) values (inv, n, true) returning token into tk;
   return tk;
 end $$;
-revoke all on function public.live_public_entry(text) from public;
-grant execute on function public.live_public_entry(text) to anon, authenticated;
+revoke all on function public.live_public_entry(text, text) from public;
+grant execute on function public.live_public_entry(text, text) to anon, authenticated;
