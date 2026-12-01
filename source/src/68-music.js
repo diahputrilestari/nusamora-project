@@ -13,7 +13,7 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
 .dmus .dig{grid-template-columns:1fr}
 `}));
 const NMMUS=(()=>{
- const DEFAULT_TRACK={url:'audio/we-are.mp3',title:'We Are — Moavii',credit:'Music provided by Free To Use · freetouse.com'},KEY='nm:mute',au=new Audio();au.loop=true;au.preload='none';au.volume=.55;au.setAttribute('playsinline','');
+ const DEFAULT_TRACK={url:'audio/paulyudin-romantic-wedding-song.mp3',title:'Romantic Wedding Song — Paulyudin',credit:'Music from Pixabay'},KEY='nm:mute',au=new Audio();au.loop=true;au.preload='none';au.volume=.55;au.setAttribute('playsinline','');
  const trk=()=>{try{const m=nmEv().music;if(m&&ok(m.url))return m}catch(e){}return DEFAULT_TRACK};
  let url='',muted=false,liveOn=false,wantPlay=false,unlockBound=false,toastT=0;
  try{muted=localStorage.getItem(KEY)==='1'}catch(e){}
@@ -47,7 +47,7 @@ const NMMUS=(()=>{
 
 // ---- Dashboard: kartu "Musik Latar" ----
 function nmMusicForm(){if($('#dmusic'))return;const base=$('#didform');if(!base)return;const d=document.createElement('div');d.id='dmusic';d.className='did dmus';
- d.innerHTML=`<h2 class="serif">Musik Latar</h2><p class="sub">Tautan file mp3 yang diputar di Live Guest. Disimpan di database undangan (<code>musicUrl</code>), jadi setiap tamu mendengar lagu yang sama. Gunakan tautan <b>https</b> langsung ke file mp3 (mis. dari folder public hosting Anda). Bila dikosongkan, diputar lagu bawaan <b>We Are — Moavii</b> (Music provided by Free To Use · <a href="https://freetouse.com" target="_blank" rel="noopener">freetouse.com</a>).</p>
+ d.innerHTML=`<h2 class="serif">Musik Latar</h2><p class="sub">Tautan file mp3 yang diputar di Live Guest. Disimpan di database undangan (<code>musicUrl</code>), jadi setiap tamu mendengar lagu yang sama. Gunakan tautan <b>https</b> langsung ke file mp3 (mis. dari folder public hosting Anda). Bila dikosongkan, diputar lagu bawaan <b>Romantic Wedding Song — Paulyudin</b> (musik dari Pixabay).</p>
  <div class="dig"><label>Tautan mp3<input id="dmu" type="url" inputmode="url" maxlength="800" autocomplete="off" placeholder="https://contoh.com/lagu.mp3"></label></div>
  <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn g" id="dmt" type="button">▶ Coba putar</button><button class="btn" id="dms" type="button">Simpan Musik</button><button class="btn g" id="dmx" type="button">Hapus Musik</button></div><div class="dmsg" id="dmm" role="status"></div>`;
  base.after(d);const msg=(t,bad)=>{const m=$('#dmm');m.textContent=t;m.className='dmsg'+(bad?' bad':'')},inp=$('#dmu');
