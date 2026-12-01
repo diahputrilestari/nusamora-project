@@ -46,7 +46,7 @@ with sync_playwright() as pw:
         pg = newpage(ctx, errs)
         pg.goto(BASE + "/editor?id=" + LX); pg.wait_for_selector(".acb")
         t = pg.evaluate("[...document.querySelectorAll('.sec .att')].map(e=>e.textContent)")
-        chk(f"[{tag}] Luxe: bagian sesuai tabel (Informasi Acara, Mempelai, Waktu & Lokasi, Galeri, Virtual Venue, Avatar & Karakter, Interaksi, Musik)", t == ["Informasi Acara", "Mempelai", "Waktu & Lokasi", "Galeri", "Virtual Venue", "Avatar & Karakter", "Interaksi", "Musik"], t)
+        chk(f"[{tag}] Luxe: bagian sesuai tabel (Informasi Acara, Mempelai, Waktu & Lokasi, Galeri, Virtual Venue, Avatar & Karakter, Interaksi, Musik, Dress Code)", t == ["Informasi Acara", "Mempelai", "Waktu & Lokasi", "Galeri", "Virtual Venue", "Avatar & Karakter", "Interaksi", "Musik", "Dress Code"], t)
         chk(f"[{tag}] hanya satu bagian terbuka: yang pertama belum lengkap", opened(pg) == ["b-info"], opened(pg))
         if vw <= 860:
             chk(f"[{tag}] ponsel: tombol Preview mengambang membuka panel preview", pg.locator("#lp-o").is_visible() and not pg.locator("#lpc").is_visible())

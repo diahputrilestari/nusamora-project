@@ -144,7 +144,7 @@ jobs:
       - name: "[migrate] SQL production berurutan (masing-masing satu transaksi; berhenti di galat pertama)"
         if: inputs.phase == 'migrate'
         run: |
-          for f in security-batch-a payment-go-live reserved-slugs manual-whatsapp-payment account-security-center admin-live-sync live-public-entry; do
+          for f in security-batch-a payment-go-live reserved-slugs manual-whatsapp-payment account-security-center admin-live-sync live-public-entry invitation-dresscode; do
             echo "== $f"
             rc=0; psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "backend/$f.sql" > "$RUNNER_TEMP/$f.log" 2>&1 || rc=$?
             grep -vE "NOTICE" "$RUNNER_TEMP/$f.log" | sed -E 's#postgres(ql)?://[^ ]*#<disamarkan>#g' | head -20 || true
@@ -166,6 +166,8 @@ jobs:
           q "select 'tamu umum Luxe: live_public_entry='||(to_regprocedure('public.live_public_entry(text)') is not null)||' anon boleh='||has_function_privilege('anon','public.live_public_entry(text)','execute')||' kolom public_entry='||exists(select 1 from information_schema.columns where table_schema='public' and table_name='invitation_guests' and column_name='public_entry')||' anon baca tabel tamu='||has_table_privilege('anon','public.invitation_guests','select')"
 
           q "select 'Live Guest sinkron posisi: live_sync='||(to_regprocedure('public.live_sync(text,double precision,double precision,jsonb)') is not null)||' kolom presence x,z,av='||(select count(*) from information_schema.columns where table_schema='public' and table_name='live_presence' and column_name in ('x','z','av','moved_at'))||'/4 anon boleh='||coalesce(has_function_privilege('anon','public.live_sync(text,double precision,double precision,jsonb)','execute')::text,'-')"
+
+          q "select 'Dress Code: pkg_keys memuat dresscode='||('dresscode' = any (public.pkg_keys('essential')))||'/'||('dresscode' = any (public.pkg_keys('luxe')))||' live_invitation memuat dresscode='||(position('dresscode' in pg_get_functiondef('public.live_invitation(text)'::regprocedure))>0)"
 
       # ------------------------------------------------------------------ Edge Function guest-submit
       - name: "[functions] Secrets fungsi + deploy guest-submit (fungsi pembayaran TIDAK diubah)"

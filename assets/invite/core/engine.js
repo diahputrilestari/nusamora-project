@@ -215,6 +215,16 @@
       "</div></section>";
   }
 
+  /* Dress Code: tema, palet warna, saran busana tamu. Diisi pemilik di editor (content.dresscode); bagian ini disisipkan setelah "acara" pada tema mana pun. */
+  function dress(vm) {
+    var d = vm.dress; if (!d) return "";
+    var card = function (t, x, cls) { return x ? '<div class="card dr-c ' + cls + '" data-rv="up"><h3>' + esc(t) + "</h3><p>" + nl(x) + "</p></div>" : ""; };
+    return '<section class="sec" id="dresscode" data-nav="Dress Code" data-ico="flower"><div class="wrap">' + head("Tata busana", "Dress Code") +
+      (d.title ? '<p class="lead" data-rv="up"><b>' + esc(d.title) + "</b></p>" : "") + (d.note ? '<p class="lead" data-rv="up">' + nl(d.note) + "</p>" : "") +
+      (d.palette.length ? '<ul class="dr-pal" data-stagger="90">' + d.palette.map(function (c) { return '<li data-rv="up"><i style="background:' + c.color + '"></i><span>' + esc(c.name || c.color) + "</span></li>"; }).join("") + "</ul>" : "") +
+      '<div class="dr-g">' + card("Tamu laki-laki", d.men, "") + card("Tamu perempuan", d.women, "") + card("Mohon dihindari", d.avoid, "no") + "</div></div></section>";
+  }
+
   function wishes(vm, guest) {
     if (!vm.features.wishes) return "";
     return '<section class="sec" id="ucapan" data-nav="Ucapan" data-ico="chat"><div class="wrap">' + head(tx("wishesEyebrow", "Doa & harapan"), tx("wishesTitle", "Ucapan Tamu")) + (has("wishesTop") ? '<div class="ws-bk" data-rv="zoom">' + art("wishesTop") + "</div>" : "") +
@@ -413,11 +423,13 @@
   }
 
   /* ---------- render utama ---------- */
-  var SEC = { salam: salam, mempelai: couple, hitung: countdown, acara: events, kisah: story, galeri: gallery, rsvp: rsvp, hadiah: gift, ucapan: wishes };
+  var SEC = { salam: salam, mempelai: couple, hitung: countdown, acara: events, kisah: story, galeri: gallery, rsvp: rsvp, hadiah: gift, ucapan: wishes, dress: dress };
   /* render(root, vm, pack): pack = hasil NMInvite.theme.load(), sudah diterapkan dengan theme.apply() */
   function render(root, vm, pack) {
     P = pack; var guest = D.guestName();
-    var body = P.sections.map(function (k) { return SEC[k](vm, guest); }).join("");
+    var order = P.sections.filter(function (k) { return k !== "dress"; });
+    if (vm.dress) { var ia = order.indexOf("acara"); order.splice(ia < 0 ? Math.min(order.length, 2) : ia + 1, 0, "dress"); }   /* setelah Acara, tema apa pun */
+    var body = order.map(function (k) { return SEC[k](vm, guest); }).join("");
     d.title = (vm.isCouple ? "The Wedding of " : "") + vm.displayNames + " | NusaMora";
     d.body.classList.add("is-locked");
     root.innerHTML =

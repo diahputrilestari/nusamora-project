@@ -73,6 +73,10 @@
     if (sc.map === false) events.forEach(function (e) { e.maps = ""; });
     var giftAddress = str(gf.address, 300) || str(c.giftAddress, 300), theme = str(dz.theme) || str(c.theme);
     var music = c.music || {};
+    /* Dress Code (editor): hanya tampil bila diaktifkan dan ada isinya. Teks di-escape saat dirender; warna wajib #RRGGBB. */
+    var dr = c.dresscode || {}, drPal = arr(dr.palette).slice(0, 6).map(function (x) { x = x || {}; var col = String(x.color || ""); return /^#[0-9a-fA-F]{6}$/.test(col) ? { name: str(x.name, 24), color: col } : null; }).filter(Boolean);
+    var dress = dr.enabled === true && (str(dr.title, 60) || str(dr.note, 300) || str(dr.men, 200) || str(dr.women, 200) || str(dr.avoid, 200) || drPal.length)
+      ? { title: str(dr.title, 60), note: str(dr.note, 300), men: str(dr.men, 200), women: str(dr.women, 200), avoid: str(dr.avoid, 200), palette: drPal } : null;
     var target = events.length ? events[0].at : (baseDate ? when(baseDate, "", "WIB") : null);
 
     return {
@@ -81,7 +85,7 @@
       theme: /^[a-z0-9-]{1,40}$/.test(theme) ? theme : "",
       welcome: str(c.welcome, 1000) || str(tx.opening, 1000), quote: { text: str(tx.quote, 500) || str((c.quote || {}).text, 400), source: str(tx.quoteSource, 80) || str((c.quote || {}).source, 80) },
       cover: photoUrl(ph.cover), gallery: gallery, events: events, target: target, story: story, accounts: accounts,
-      giftAddress: giftAddress, closing: str(tx.closing, 600) || str(c.closing, 600),
+      dress: dress, giftAddress: giftAddress, closing: str(tx.closing, 600) || str(c.closing, 600),
       music: { on: music.enabled !== false, src: TRACKS[music.track] || TRACKS["we-are"] },
       features: { countdown: ft.countdown !== false, rsvp: ft.rsvp !== false, wishes: ft.guestbook !== false, gift: !!ft.gift && (accounts.length > 0 || !!giftAddress), story: ft.story !== false && story.length > 0 },
       mode: meta.mode || "live"

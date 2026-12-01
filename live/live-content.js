@@ -147,6 +147,15 @@
     }, function () { b.disabled = false; er.textContent = "Gagal mengirim ucapan (mungkin terlalu sering). Coba lagi nanti."; });
   }
 
+  /* Dress Code isi pelanggan (content.dresscode, hanya dikirim server bila enabled). Menggantikan menu Dress Code bawaan tema venue. */
+  function dresscode() {
+    nav("dresscode"); var d = D.dresscode || {}, pal = Array.isArray(d.palette) ? d.palette.slice(0, 6) : [], t = function (v, n) { return String(v == null ? "" : v).slice(0, n); }, br = function (v) { return E(v).replace(/\n/g, "<br>"); };
+    var card = function (h, v, cls) { v = t(v, 200); return v ? "<section class=\"nm-card\"><h3 class=\"serif\">" + E(h) + "</h3><ul class=\"nm-ul " + cls + "\"><li>" + br(v) + "</li></ul></section>" : ""; };
+    var sw = pal.filter(function (c) { return c && /^#[0-9a-fA-F]{6}$/.test(String(c.color || "")); }).map(function (c) { return "<span><i style=\"background:" + c.color + "\"></i>" + E(t(c.name, 24) || c.color) + "</span>"; }).join("");
+    openM("Dress Code", (d.title || d.note ? "<p class=\"nm-p\">" + (d.title ? "<b>" + E(t(d.title, 60)) + "</b>" : "") + (d.title && d.note ? "<br>" : "") + (d.note ? "<span class=\"nm-mute\">" + br(t(d.note, 300)) + "</span>" : "") + "</p>" : "") +
+      (sw ? "<div class=\"nm-pal\">" + sw + "</div>" : "") + "<div class=\"nm-two\">" + card("Tamu Laki-laki", d.men, "ok") + card("Tamu Perempuan", d.women, "ok") + card("Mohon Dihindari", d.avoid, "no") + "</div>", { eyebrow: "Tata Busana" });
+  }
+
   window.NMLC = {
     apply: function (d, ctx) {
       if (done || !d) return; done = true; D = d; T = ctx.token; RPC = ctx.rpc;
@@ -154,7 +163,7 @@
       if (couple) { if (n.a) f.brideName = String(n.a); if (n.b) f.groomName = String(n.b); f.nameOrder = "bride"; } else if (n.a) f.hostName = String(n.a);
       try { INVDATA = Object.assign({}, INVDATA || {}, f); applyIdentity(); } catch (e) { }
       try {
-        window.loc = loc; window.gallery = gallery; window.lb = lb; window.videos = videos; window.book = book; window.gsub = gsub;
+        if (D.dresscode && typeof D.dresscode === "object") window.dresscode = dresscode; window.loc = loc; window.gallery = gallery; window.lb = lb; window.videos = videos; window.book = book; window.gsub = gsub;
         var o = window.openM; window.openM = function () { var r = o.apply(this, arguments); try { patchModal(); } catch (e) { } return r; };
         var st = document.createElement("style"); st.textContent = "#ml .nv[data-id=\"story\"]{display:none!important}"; document.head.appendChild(st);
       } catch (e) { }
